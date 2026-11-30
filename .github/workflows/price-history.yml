@@ -25,7 +25,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       PYTHONUNBUFFERED: '1'
     steps:
@@ -81,3 +81,29 @@ jobs:
           done
           echo "::error::Could not push the price history after 3 attempts"
           exit 1
+      # The analyses of the Pro plan (fetch_analysis.py), after the price history
+      # is published: a failure here never holds it back. Their files and their
+      # inputs (SMARD's generation in DE-LU) are kept in the private R2 bucket,
+      # under analysis/ and production/ (r2_sync.sh). The first run fetches
+      # SMARD's generation since 2015, with pauses, within its time budget;
+      # later runs only the new days.
+      - name: Get the analyses and their inputs from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          ./r2_sync.sh down analysis/ data/analysis/
+          ./r2_sync.sh down production/ data/production/
+      - name: Analyses of the Pro plan
+        timeout-minutes: 30
+        env:
+          SMARD_PRODUCTION_BUDGET_SECONDS: '900'
+        run: python fetch_analysis.py
+      - name: Send the analyses and their inputs to R2
+        if: ${{ !cancelled() }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          ./r2_sync.sh up production/ data/production/
+          ./r2_sync.sh up analysis/ data/analysis/

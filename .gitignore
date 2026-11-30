@@ -16,3 +16,10 @@ samples/
 # the private R2 bucket eupowerdata-pro, never in this public repository (see
 # r2_price_history.sh). index.json and monthly.json stay public.
 data/price-history/*/
+# The analyses of the Pro plan and their inputs (SMARD's generation in DE-LU): kept
+# in the private R2 bucket eupowerdata-pro (analysis/, production/), never here.
+data/analysis/
+data/production/
+# netztransparenz.de's Marktwert Solar: only to check the solar capture price, not
+# to publish (its legal notice asks for written consent to reproduce it).
+data/marktwert-solar.json

@@ -19,60 +19,10 @@
 # reads and writes objects of that bucket. Any failure ends the step in error.
 set -euo pipefail
 
-: "${AWS_ACCESS_KEY_ID:?the secret R2_ACCESS_KEY_ID is not set}"
-: "${AWS_SECRET_ACCESS_KEY:?the secret R2_SECRET_ACCESS_KEY is not set}"
-export AWS_DEFAULT_REGION=auto
-# R2 does not take every checksum header recent AWS CLIs send by default.
-export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
-export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
-
-ENDPOINT='https://6187e69a7e7186410b61ab5bc9c79105.r2.cloudflarestorage.com'
-REMOTE='s3://eupowerdata-pro/price-history/'
-LOCAL='data/price-history/'
-PUBLIC=(--exclude 'index.json' --exclude 'monthly.json' --exclude '*.tmp' --exclude '.*')
-
-pro_files() {
-  find "$LOCAL" -mindepth 2 -name '*.json' | sort
-}
-
-check() {
-  local pending
-  pending=$(aws s3 sync "$LOCAL" "$REMOTE" --endpoint-url "$ENDPOINT" --dryrun "${PUBLIC[@]}")
-  if [ -n "$pending" ]; then
-    echo "::error::Pro files of the price history not in R2 as they are here:"
-    echo "$pending"
-    exit 1
-  fi
-  echo "R2: all $(pro_files | wc -l | tr -d ' ') Pro files of the price history are there as they are here"
-}
-
+# The work is r2_sync.sh's; this keeps the public index and monthly means out of R2.
 case "${1:-}" in
-  down)
-    mkdir -p "$LOCAL"
-    aws s3 sync "$REMOTE" "$LOCAL" --endpoint-url "$ENDPOINT" --only-show-errors "${PUBLIC[@]}"
-    echo "R2: got $(pro_files | wc -l | tr -d ' ') Pro files of the price history"
-    ;;
-  up)
-    aws s3 sync "$LOCAL" "$REMOTE" --endpoint-url "$ENDPOINT" "${PUBLIC[@]}" | sed 's/^/  /'
-    check
-    ;;
-  check)
-    check
-    ;;
-  verify-content)
-    apart=$(mktemp -d)
-    aws s3 sync "$REMOTE" "$apart/" --endpoint-url "$ENDPOINT" --only-show-errors "${PUBLIC[@]}"
-    here=$(pro_files | wc -l | tr -d ' ')
-    there=$(cd "$apart" && find . -mindepth 2 -name '*.json' | wc -l | tr -d ' ')
-    if ! diff -rq --exclude index.json --exclude monthly.json "$LOCAL" "$apart/"; then
-      echo "::error::the Pro files in R2 differ from those here"
-      exit 1
-    fi
-    if [ "$here" != "$there" ]; then
-      echo "::error::$here Pro files here, $there in R2"
-      exit 1
-    fi
-    echo "R2: the $there Pro files of the price history are byte for byte those here"
+  down|up|check|verify-content)
+    exec "$(dirname "$0")/r2_sync.sh" "$1" price-history/ data/price-history/ index.json monthly.json
     ;;
   *)
     echo "usage: $0 down | up | check | verify-content" >&2

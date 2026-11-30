@@ -18,6 +18,7 @@ description: Confirm that a change to the feed works - the offline tests and val
 | The state of the files for the site's status page (`build_meta.py`, `data/meta.json`) | Part 1, then part 2 after the push |
 | The price history of the Pro plan (`fetch_price_history.py`, `price-history.yml`, `fill-price-history.yml`) | Part 1, then the reading of the history after a run of one of those workflows (end of part 2) |
 | The records and the PPA index (`fetch_records.py`, `records.yml`, `fill-records.yml`, `fetch_ppa_index.py`) | Part 1, then the reading of the records after a run of one of those workflows (end of part 2) |
+| The analyses of the Pro plan (`fetch_analysis.py`, `analysis_*.py`, `smard_production.py`, `r2_sync.sh`) | Part 1, then the log of a run of `price-history.yml` (end of part 2) |
 | How the negative, zero and low prices are counted, or a rewrite of their daily records | Part 1, part 2 after the push, and the proof of part 3 |
 | Documentation only (`*.md`, comments) | Nothing here |
 
@@ -90,6 +91,10 @@ git fetch -q && git show origin/main:data/cross-border-flows.json | python3 -c "
 ```
 
 Say in the report which run was read and what was seen in it.
+
+### The analyses of the Pro plan
+
+`fetch_analysis.py` writes the analyses (battery, negative prices, capture price, week) in `data/analysis/`, a step of `price-history.yml`, and `r2_sync.sh` keeps them, and SMARD's generation of DE-LU (`data/production/`), in the private R2 bucket under `analysis/` and `production/`: nothing of them is in the repository, so part 2 cannot read them. They are checked by the tests (`tests/test_analysis_*.py`, `tests/test_fetch_analysis.py`, `tests/test_smard_production.py`, on small real excerpts in `tests/fixtures/analysis`: the battery against values worked out by hand, the clock changes, the move to quarter-hours, the runs, the week, the capture price) and, after a run of `price-history.yml`, by its log: the step "Analyses of the Pro plan" ends with `Analyses: 68 files of 4 analyses, N written, in Ns` (4 analyses × 17 zones; the battery's summary and the index come on top), and the step that sends them ends with `R2: all N files of analysis/ are there as they are here` (and the same for `production/`); a run whose R2 check fails ends in error.
 
 ### The price history
 
