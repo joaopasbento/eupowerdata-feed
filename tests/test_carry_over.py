@@ -415,7 +415,7 @@ class WhenNothingAnswers(Feed):
         before = [fingerprint(path) for path in (PRICES, GENERATION, FLOWS)]
         code, _log = self.entsoe(LATER)
         self.assertEqual([fingerprint(path) for path in (PRICES, GENERATION, FLOWS)], before)
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)                       # the last data are recent: a warning, not a failure
         status = read(STATUS)
         self.assertEqual(status['status'], 'ok')
         for prefix in ('prices_zones', 'generation_zones', 'flow_corridors'):

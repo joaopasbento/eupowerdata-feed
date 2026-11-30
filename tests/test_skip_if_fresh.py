@@ -63,7 +63,7 @@ class Fresh(Feed):
         self.entsoe(RUN, **EVERYTHING)
         later = RUN + timedelta(minutes=15)
         code, _log = self.entsoe(later)                       # nothing answered
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)                             # a warning: the last data are 15 minutes old
         self.elexon(later + timedelta(minutes=3))             # GB did, and status.json is from this run
         self.assertEqual(read('data/status.json')['prices_zones_fetched'], 1)
         skip, line = self.decide(later + timedelta(minutes=4))
@@ -74,7 +74,7 @@ class Fresh(Feed):
         self.entsoe(RUN, **EVERYTHING)
         later = RUN + timedelta(minutes=15)
         code, _log = self.entsoe(later, endpoint=None)         # ENTSO-E refused the key
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)                             # a warning: the last data are 15 minutes old
         self.assertEqual(read('data/status.json')['status'], 'error')
         self.assertFalse(self.decide(later + timedelta(minutes=1))[0])
 

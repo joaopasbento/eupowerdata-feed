@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     # Each step has its own limit; this one is only a backstop and must stay
     # above their sum, so that it is never the job that gets cancelled.
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: '1'   # progress shows in the log while the script runs
     steps:
@@ -110,10 +110,13 @@ jobs:
         env:
           MET_NORWAY_TOS_ACCEPTED: ${{ vars.MET_NORWAY_TOS_ACCEPTED }}
         run: python fetch_weather.py
+      # The push is tried 3 times, each git operation with 45 s (55 if it has to
+      # be killed), waiting 10 s and then 20 s between attempts
+      # (git_push_retry.sh): about 6 minutes at the worst, hence the limit of 8.
       - name: Commit and push
         id: commit
         if: ${{ always() && steps.fresh.outputs.skip != 'true' }}
-        timeout-minutes: 3
+        timeout-minutes: 8
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -133,16 +136,7 @@ jobs:
           fi
           git commit -m "Update ENTSO-E data $(date -u '+%Y-%m-%d %H:%M UTC')"
           # Other workflows push to main too: rebase on top of them, then push.
-          for attempt in 1 2 3; do
-            if git pull --rebase origin main && git push; then
-              exit 0
-            fi
-            git rebase --abort 2>/dev/null || true
-            echo "Push attempt $attempt failed - retrying"
-            sleep 5
-          done
-          echo "::error::Could not push after 3 attempts"
-          exit 1
+          ./git_push_retry.sh
       # --- The newer datasets -------------------------------------------------
       # They come after the commit above on purpose: the files the site already
       # reads are published first, and nothing below can hold them back or
@@ -222,10 +216,13 @@ jobs:
       - name: Commit and push the newer datasets
         if: ${{ always() && steps.fresh.outputs.skip != 'true' }}
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 8
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # A push of the step above cut off in the middle of its rebase must not
+          # leave this commit on a detached HEAD.
+          git rebase --abort 2>/dev/null || true
           # As in the commit above: a step killed mid-write must not publish a broken file.
           for f in $(git ls-files --modified --others --exclude-standard -- 'data/*.json'); do
             [ -f "$f" ] || continue
@@ -236,17 +233,14 @@ jobs:
           done
           git add data/
           if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-          git commit -m "Update balancing, outage, forecast, low-price and open-price data $(date -u '+%Y-%m-%d %H:%M UTC')"
-          for attempt in 1 2 3; do
-            if git pull --rebase origin main && git push; then
+            # Nothing new here, but the commit of the files above may still be
+            # waiting, if their push failed: push it now.
+            if [ "$(git rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)" = "0" ]; then
+              echo "No changes to commit"
               exit 0
             fi
-            git rebase --abort 2>/dev/null || true
-            echo "Push attempt $attempt failed - retrying"
-            sleep 5
-          done
-          echo "::error::Could not push the newer datasets after 3 attempts"
-          exit 1
+            echo "Nothing new here; pushing the commit of the step above, which did not get through"
+          else
+            git commit -m "Update balancing, outage, forecast, low-price and open-price data $(date -u '+%Y-%m-%d %H:%M UTC')"
+          fi
+          ./git_push_retry.sh

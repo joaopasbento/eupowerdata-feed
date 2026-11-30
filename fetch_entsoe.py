@@ -1923,6 +1923,42 @@ def keep_wind_solar(found):
         print(f'  Wind and solar series not kept: {type(e).__name__}: {e}')
 
 
+# When a run gets nothing from ENTSO-E (it refuses every request: HTTP 401, 403, 429 or 5xx; or does not answer),
+# the files are left as they are and the run ends with a warning, not a failure: such refusals pass by themselves
+# (26 Nov 2026 at 18:07 and 27 Nov at 22:52, HTTP 403 to every request, the next run had data again), and a failed
+# run sends an e-mail. It fails only when the last data from ENTSO-E are older than this, so that a wrong token or
+# a long block does not go unseen.
+NO_DATA_ALERT_AFTER = timedelta(hours=2)
+ENTSOE_FILES = ('data/spot-prices.json', 'data/generation-mix.json', 'data/cross-border-flows.json')
+
+
+def last_entsoe_data(paths=ENTSOE_FILES):
+    """When the last run that got data from ENTSO-E got them: the latest `updated` of the three files (a file none of
+    whose entries a run obtained is not rewritten, so its `updated` stays that of its last data). None if unknown."""
+    times = [carry_over.parse_time((load_json(path) or {}).get('updated')) for path in paths]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
+
+
+def nothing_from_entsoe(reason, now=None, paths=ENTSOE_FILES):
+    """The exit code of a run that got nothing from ENTSO-E: 0, with a warning, while the last data are at most
+    NO_DATA_ALERT_AFTER old; 1, with an error, when they are older or cannot be told."""
+    now = now or utcnow()
+    last = last_entsoe_data(paths)
+    if last is not None and last > now + timedelta(minutes=10):
+        last = None                      # a time in the future (a wrong clock, an edit by hand): it cannot be told
+    if last is not None and now - last <= NO_DATA_ALERT_AFTER:
+        minutes = int((now - last).total_seconds() // 60)
+        print(f'::warning::{reason}. The files are left as they were: the last data from ENTSO-E are of '
+              f'{last:%Y-%m-%d %H:%M} UTC, {minutes} minutes ago (the run fails only when they are over '
+              f'{int(NO_DATA_ALERT_AFTER.total_seconds() // 3600)} hours old)')
+        return 0
+    age = f'{(now - last).total_seconds() / 3600:.1f} hours old' if last is not None else 'of an unknown time'
+    print(f'::error::{reason}, and the last data from ENTSO-E are {age}: over '
+          f'{int(NO_DATA_ALERT_AFTER.total_seconds() // 3600)} hours without data')
+    return 1
+
+
 def write_status(status, run_started):
     """status.json: the run's outcome plus, for each of the three files as they
     are published now, how many entries it has, how many of them this run
@@ -1966,7 +2002,7 @@ def main():
         print('ERROR: ENTSO-E is refusing the API key — nothing was asked for')
         write_status({'status': 'error', 'time': utcnow().isoformat()}, run_started)
         wait_for_omip()
-        return 1
+        return nothing_from_entsoe('ENTSO-E refused the API key (HTTP 401 or 429) - nothing was asked for')
 
     print(f'\nUsing endpoint: {base}\n')
 
@@ -2013,8 +2049,10 @@ def main():
     write_status({'status': 'ok', 'endpoint': base, 'time': utcnow().isoformat()}, run_started)
 
     print(f'\nDone in {time.monotonic() - started:.0f}s')
-    # Fail the step only when ENTSO-E gave nothing at all, so it shows in Actions.
-    return 0 if (zone_count or gen_count or flow_count) else 1
+    # With nothing at all from ENTSO-E: a warning, and a failure only after NO_DATA_ALERT_AFTER without data.
+    if zone_count or gen_count or flow_count:
+        return 0
+    return nothing_from_entsoe('ENTSO-E gave nothing in this run (every request refused or unanswered)')
 
 
 if __name__ == '__main__':

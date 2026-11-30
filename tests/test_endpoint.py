@@ -126,19 +126,30 @@ class TheRun(Feed):
             self.assertEqual((entry['fetched_at'], entry['carried_over']),
                              (at('2026-11-16 10:07:54').isoformat(), True), path)
 
-    def test_a_slow_test_and_nothing_from_entsoe_fails_the_step_and_touches_no_file(self):
+    def test_a_slow_test_and_nothing_from_entsoe_warns_and_touches_no_file(self):
         self.entsoe(at('2026-11-16 10:07:54'), **self.EVERYTHING)
         before = [fingerprint(path) for path in (PRICES, GENERATION, FLOWS)]
-        code, _log = self.entsoe(self.NOW, probe=lambda url: SLOW)
-        self.assertEqual(code, 1)                                           # shows as failed in Actions
+        code, log = self.entsoe(self.NOW, probe=lambda url: SLOW)
+        self.assertEqual(code, 0)                       # the last data are 15 minutes old: a warning, not a failure
+        self.assertIn('::warning::ENTSO-E gave nothing in this run', log)
         self.assertEqual([fingerprint(path) for path in (PRICES, GENERATION, FLOWS)], before)
         self.assertEqual(sorted(self.asked), ['Flow', 'Generation', 'Prices'])   # it did ask
+
+    def test_past_two_hours_without_data_from_entsoe_the_step_fails(self):
+        self.entsoe(at('2026-11-16 08:07:54'), **self.EVERYTHING)                # 2 h 15 min before
+        code, log = self.entsoe(self.NOW, probe=lambda url: (None, 'HTTP 401'), **self.EVERYTHING)
+        self.assertEqual(code, 1)                                                 # the e-mail goes out
+        self.assertIn('::error::ENTSO-E refused the API key', log)
+        code, log = self.entsoe(self.NOW, probe=lambda url: SLOW)
+        self.assertEqual(code, 1)
+        self.assertIn('2.2 hours old', log)
 
     def test_a_refused_key_ends_the_run_before_anything_is_asked(self):
         self.entsoe(at('2026-11-16 10:07:54'), **self.EVERYTHING)
         before = [fingerprint(path) for path in (PRICES, GENERATION, FLOWS)]
         code, log = self.entsoe(self.NOW, probe=lambda url: (None, 'HTTP 401'), **self.EVERYTHING)
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)                       # the last data are 15 minutes old: a warning, not a failure
+        self.assertIn('::warning::ENTSO-E refused the API key', log)
         self.assertEqual(self.asked, {})
         self.assertIn('ERROR: ENTSO-E is refusing the API key', log)
         self.assertEqual(read(STATUS)['status'], 'error')
