@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02T13:03:40+00:00",
+ "updated": "2026-12-02T15:23:14+00:00",
  "unit": "EUR/MWh",
  "timezone": "UTC",
  "zones": {
@@ -424,7 +424,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-02",
+   "last": "2026-12-03",
    "years": [
     2015,
     2016,
@@ -456,8 +456,8 @@
     {
      "source": "smard",
      "from": "2026-11-26",
-     "to": "2026-12-02",
-     "days": 7
+     "to": "2026-12-03",
+     "days": 8
     }
    ]
   },
