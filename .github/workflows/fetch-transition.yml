@@ -3,7 +3,8 @@ name: fetch-transition
 on:
   schedule:
     # Weekly, Monday 05:00 UTC. Eurostat GHG/energy-balance data is annual
-    # (GHG lags ~2 years), so weekly is more than enough.
+    # (GHG lags ~2 years), so weekly is more than enough. A fallback: the
+    # scheduler's Worker starts it at 05:07 on Mondays (see the job reserve).
     - cron: '0 5 * * 1'
   workflow_dispatch:
 
@@ -11,7 +12,46 @@ permissions:
   contents: write
 
 jobs:
+  # GitHub's own schedule is a fallback since 2 Dec 2026: the scheduler's
+  # Worker (scheduler/) starts this workflow at 05:07 UTC on Mondays, the first of its
+  # turns after the time in the cron. A run of the schedule (a reserve run)
+  # ends here, with no request to any source and no commit, when a run started
+  # after that time has ended in success (waiting for the Worker's run when it
+  # has not ended); otherwise, or when this check cannot be made, it does the
+  # whole work. See skip_if_done.py.
+  reserve:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    # It may wait for the Worker's turn (20 min) and for its run to end (50 min).
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      done: ${{ steps.check.outputs.done }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with:
+          sparse-checkout: skip_if_done.py
+          sparse-checkout-cone-mode: false
+      - name: Has a run since the time in the cron already done the work?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRON: ${{ github.event.schedule }}
+        run: python3 skip_if_done.py
+
   fetch-transition:
+    needs: reserve
+    # Every run does the work but a reserve run that found it done (a reserve
+    # job that failed or did not run leaves `done` empty: the work is done).
+    if: ${{ !cancelled() && needs.reserve.outputs.done != 'true' }}
+    # One run at a time. The group is on this job, not on the
+    # workflow, so that a reserve run that finds the work done never enters it,
+    # and so never cancels a run waiting in it (see skip_if_done.py).
+    concurrency:
+      group: fetch-transition
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

@@ -1,4 +1,5 @@
-// Cloudflare Worker that starts the feed's workflow every 15 minutes.
+// Cloudflare Worker that starts the feed's workflow every 15 minutes, and the
+// daily, weekly and monthly ones in the same turns (OTHER_WORKFLOWS in src/index.js).
 // See README.md in this folder. Nothing secret goes in this file: the GitHub
 // token is a secret of the Worker, set in the Cloudflare dashboard.
 {
@@ -11,7 +12,8 @@
 	"preview_urls": false,
 
 	// UTC. The same minutes as the schedule in .github/workflows/fetch.yml,
-	// which stays as a fallback.
+	// which stays as a fallback. No other Cron Trigger: the free plan allows 5
+	// in the account, so the other workflows are started in these turns.
 	"triggers": {
 		"crons": ["7,22,37,52 * * * *"]
 	},

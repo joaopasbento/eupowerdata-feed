@@ -12,6 +12,7 @@ description: Confirm that a change to the feed works - the offline tests and val
 | A fetcher or a shared module (`*.py` at the root), or `tests/` | Part 1 |
 | A workflow (`.github/workflows/*.yml`) | Part 1 |
 | `scheduler/` (the Cloudflare Worker) | Part 1 with `--scheduler` |
+| The workflows the Worker starts besides `fetch.yml` (`OTHER_WORKFLOWS` in `scheduler/src/index.js`), or the reserve job of the daily, weekly and monthly workflows (`skip_if_done.py`) | Part 1 with `--scheduler`, then, after the deploy, the reading of the runs (end of part 2) |
 | What the feed publishes in `data/`: a file's shape or values, or the steps of `fetch.yml` | Part 1, then part 2 after the push |
 | The newer datasets: `fetch_balancing.py`, `fetch_outages.py`, `fetch_forecast.py`, `fetch_low_prices.py`, `fetch_open_prices.py`, `wind_solar_actual.py`, `price_intervals.py`, or what `feed_common.py` gives them | Part 1, then part 2 after the push |
 | The exchange rates or what is converted with them (`fx_rates.py`), Ember's figures and the capacity file (`fetch_ember.py`, `merge_capacity.py`) | Part 1, then part 2 after the push |
@@ -115,6 +116,16 @@ python3 .claude/skills/verify/real_run.py --records
 ```
 
 What must hold: the thirteen types with their stable names (`solar_mw_max`, `wind_mw_max`, `renewable_share_interval_max`, `renewable_share_day_max`, `price_interval_min`, `price_day_avg_min`, `negative_zero_hours_day_max`, `solar_gwh_day_max`, `wind_gwh_day_max`, `negative_zero_run_hours_max` by zone, licence `source-terms`, a run with its `end` after its start; each type with its `name`; `solar_share_month_max`, `wind_share_month_max`, `renewable_share_month_max` by country, `cc-by-4.0`), each record with its value, unit, moment, source and `previous`, and `recent` the most recent first; the PPA index has a point a quarter from 2023-01, each with its trading day, `FTB PPA` contract and price. The tests run on real answers in `tests/fixtures/records` (ENTSO-E's A75 of whole days, the clock changes among them, the archives' prices and Ember's monthly rows) and `tests/fixtures/ppa` (OMIP's pages).
+
+### The workflows the Worker starts besides fetch.yml
+
+The tests check the turns that start each one (`scheduler/test/schedule.test.js`: a Monday, a 1st of the month, the change of month, a turn that starts `fetch.yml` alone), that the crons of the Worker are the ones in the workflows, and the reserve job in both cases (`tests/test_skip_if_done.py`: a run since the time in the cron ended in success; none did). After `npx wrangler deploy`, read the runs of the next one due:
+
+```bash
+GH_TOKEN=$(gh auth token --user joaopasbento) gh run list --workflow price-history.yml -L 5 --json event,createdAt,conclusion,databaseId
+```
+
+There must be a `workflow_dispatch` run created a few seconds after its turn (15:22 for `price-history.yml`, the others in the table of `scheduler/README.md`), and the Worker's log in the Cloudflare dashboard must have its line (`Started price-history.yml on main ...`). The later `schedule` run of the same day must end after its `reserve` job, whose log says `Reserve run: run <id> ... - nothing to do`; if the Worker's run failed, the `schedule` run must do the work.
 
 ## Part 3: the proof of the low prices
 

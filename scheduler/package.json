@@ -2,7 +2,7 @@
   "name": "eupowerdata-feed-scheduler",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker that starts the feed's GitHub workflow every 15 minutes",
+  "description": "Cloudflare Worker that starts the feed's GitHub workflows: fetch.yml every 15 minutes, the daily, weekly and monthly ones in the same turns",
   "scripts": {
     "test": "node --test test/*.test.js",
     "deploy": "wrangler deploy"

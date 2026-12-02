@@ -1,6 +1,8 @@
 /**
  * EU Power Data feed scheduler: a Cloudflare Worker that starts a run of the
- * feed's workflow (.github/workflows/fetch.yml) every 15 minutes.
+ * feed's workflow (.github/workflows/fetch.yml) every 15 minutes, and the
+ * daily, weekly and monthly workflows (OTHER_WORKFLOWS) in the first of those
+ * turns after the time in their own cron.
  *
  * GitHub's own schedule drops most of its runs: between 22:33 UTC on 15 Nov
  * 2026 and 07:48 on the 16th it started one, of the 37 that were due. This
@@ -20,6 +22,21 @@
  * trigger, and the run to look at is the one GitHub named in its answer. An
  * invocation may wait up to 15 minutes and waiting takes no CPU time; if one
  * is ever cut short, all that is lost is that one second request.
+ *
+ * The other workflows. GitHub's schedule starts them many hours late too, and
+ * now and then not at all (price-history.yml, due at 15:10 UTC, between 22:06
+ * and 23:43 in the last week of November 2026). So, since 2 Dec 2026, the same
+ * turns start them as well: each in the first turn at or after the time in its
+ * cron, price-history.yml at 15:22, records.yml at 09:52, and so on, on the
+ * same weekdays and days of the month (see dueWorkflows()). No Cron Trigger
+ * is added for them: the free plan allows 5 in the account. Their own schedule
+ * stays as a fallback, whose runs end at once when the Worker's run has done
+ * the work (skip_if_done.py). They are not asked for again when GitHub holds
+ * them, as fetch.yml is: none of them can tell that a run before it did the
+ * same work (fetch.yml has skip_if_fresh.py), so the held run, let go at last,
+ * would do the whole day's work a second time; a delay of up to an hour does
+ * not matter for them. Whatever happens to one of them never stops fetch.yml's
+ * request, nor the other way round.
  *
  * It has no address of its own (no workers.dev address, no route). Besides
  * its Cron Trigger, the only way in is a service binding from the site's own
@@ -108,7 +125,7 @@ export function runId(body) {
  *
  * Throws when GitHub cannot be asked: the caller then leaves things as they are.
  */
-export async function held(env, id) {
+export async function held(env, id, workflow = env.WORKFLOW_FILE) {
 	const run = await read(env, `actions/runs/${id}`);
 	if (run.status === 'in_progress' || run.status === 'completed') {
 		return { held: false, why: `it has started (${run.status})` };
@@ -119,7 +136,7 @@ export async function held(env, id) {
 	if (run.status !== 'queued') {
 		return { held: false, why: `its state reads "${run.status}", which is not one this knows as held` };
 	}
-	const going = await read(env, `actions/workflows/${env.WORKFLOW_FILE}/runs?status=in_progress&per_page=1`);
+	const going = await read(env, `actions/workflows/${workflow}/runs?status=in_progress&per_page=1`);
 	if (going.total_count > 0) {
 		return { held: false, why: 'another run is going, so it is waiting for its turn' };
 	}
@@ -252,29 +269,124 @@ export default {
 
 	async scheduled(controller, env, ctx) {
 		const due = new Date(controller.scheduledTime).toISOString();
-		const what = `${env.WORKFLOW_FILE} on ${env.GIT_REF} of ${env.GITHUB_REPOSITORY}`;
-		let id = null;
+		// fetch.yml first, as always; the others of this turn alongside it, each on its own.
+		const runs = [startScheduled(env, env.WORKFLOW_FILE, due)];
+		let others = [];
 		try {
-			const answer = await dispatch(env);
-			let run = '';
-			try {
-				run = JSON.parse(answer.body).html_url || '';
-			} catch {
-				// An empty answer (HTTP 204): GitHub started the run without saying which.
-			}
-			id = runId(answer.body);
-			const token = expiry(answer.expires);
-			console.log(`Started ${what} (due ${due}, HTTP ${answer.status}) ${run}; ${token.text}`);
-			if (token.soon) {
-				console.warn(`Renew the GitHub token: ${token.text}. See scheduler/README.md`);
-			}
+			others = dueWorkflows(controller.scheduledTime);
 		} catch (error) {
-			console.error(`${error.message} (${what}, due ${due})`);
-			throw error;          // so that the invocation shows as failed in the dashboard
+			// A mistake in OTHER_WORKFLOWS must never stop fetch.yml.
+			console.error(`The other workflows of this turn could not be told (${error.message}): only fetch.yml is started (due ${due})`);
+			runs.push(Promise.reject(error));
 		}
-		await again(env, id, due);
+		runs.push(...others.map((workflow) => startScheduled(env, workflow, due, sleep, false)));
+		const failed = (await Promise.allSettled(runs)).filter((result) => result.status === 'rejected');
+		if (failed.length) {
+			throw failed[0].reason;   // so that the invocation shows as failed in the dashboard
+		}
 	},
 };
+
+/**
+ * Start one workflow for a turn of the Cron Trigger and, for fetch.yml
+ * (`lookAgain`), look at its run two minutes on (again()). Throws, after
+ * logging why, when it was not started.
+ */
+export async function startScheduled(env, workflow, due, wait = sleep, lookAgain = true) {
+	const what = `${workflow} on ${env.GIT_REF} of ${env.GITHUB_REPOSITORY}`;
+	let id = null;
+	try {
+		const answer = await dispatch(env, wait, workflow);
+		let run = '';
+		try {
+			run = JSON.parse(answer.body).html_url || '';
+		} catch {
+			// An empty answer (HTTP 204): GitHub started the run without saying which.
+		}
+		id = runId(answer.body);
+		const token = expiry(answer.expires);
+		console.log(`Started ${what} (due ${due}, HTTP ${answer.status}) ${run}; ${token.text}`);
+		if (token.soon) {
+			console.warn(`Renew the GitHub token: ${token.text}. See scheduler/README.md`);
+		}
+	} catch (error) {
+		console.error(`${error.message} (${what}, due ${due})`);
+		throw error;
+	}
+	if (lookAgain) {
+		await again(env, id, due, wait, workflow);
+	}
+}
+
+/**
+ * The daily, weekly and monthly workflows the Worker starts besides fetch.yml,
+ * with the cron of each as it is in its own file under .github/workflows/ (a
+ * test checks that they agree). Times in UTC; weekdays from Sunday (1 is
+ * Monday).
+ */
+export const OTHER_WORKFLOWS = [
+	{ workflow: 'fetch-datacenters.yml', cron: '0 4 * * *' },     // daily, 04:00: started at 04:07
+	{ workflow: 'fetch-capacity.yml', cron: '0 4 1 * *' },        // the 1st of the month, 04:00: 04:07
+	{ workflow: 'fetch-transition.yml', cron: '0 5 * * 1' },      // Mondays, 05:00: 05:07
+	{ workflow: 'fetch-ember.yml', cron: '23 5 * * 1' },          // Mondays, 05:23: 05:37
+	{ workflow: 'records.yml', cron: '40 9 * * *' },              // daily, 09:40: 09:52
+	{ workflow: 'price-history.yml', cron: '10 15 * * *' },       // daily, 15:10: 15:22
+];
+const TURN_MINUTES = 15;      // the Cron Trigger's turns: minutes 7, 22, 37 and 52
+
+/** The values of one field of a cron: '*', a number, a list, a range, a step. */
+function cronField(text, low, high) {
+	const values = new Set();
+	for (const item of text.split(',')) {
+		const [part, stepText] = item.split('/');
+		const step = stepText === undefined ? 1 : Number(stepText);
+		let [first, last] = part === '*' ? [low, high] : part.split('-').map(Number);
+		if (last === undefined) {
+			last = first;
+		}
+		if (![first, last, step].every(Number.isInteger) || step < 1 || first < low || last > high || first > last) {
+			throw new Error(`"${text}" is not a cron field between ${low} and ${high}`);
+		}
+		for (let value = first; value <= last; value += step) {
+			values.add(value === 7 && high === 7 ? 0 : value);
+		}
+	}
+	return values;
+}
+
+/** Is a cron of five fields due at this minute (UTC)? */
+export function cronMatches(cron, moment) {
+	const fields = cron.trim().split(/\s+/);
+	if (fields.length !== 5) {
+		throw new Error(`"${cron}" is not a cron of five fields`);
+	}
+	const [minute, hour, day, month, weekday] = fields;
+	if (!cronField(minute, 0, 59).has(moment.getUTCMinutes()) || !cronField(hour, 0, 23).has(moment.getUTCHours())
+		|| !cronField(month, 1, 12).has(moment.getUTCMonth() + 1)) {
+		return false;
+	}
+	const onDay = cronField(day, 1, 31).has(moment.getUTCDate());
+	const onWeekday = cronField(weekday, 0, 7).has(moment.getUTCDay());
+	// As cron: with both the day of the month and the weekday restricted, either one will do.
+	return day === '*' || weekday === '*' ? onDay && onWeekday : onDay || onWeekday;
+}
+
+/**
+ * The workflows of OTHER_WORKFLOWS this turn starts: those whose cron was due
+ * in the 15 minutes up to it, after the turn before and up to this one
+ * included. Each due time falls in exactly one turn, so each is started once.
+ */
+export function dueWorkflows(scheduledTime, table = OTHER_WORKFLOWS) {
+	const turn = Math.floor(scheduledTime / 60000) * 60000;
+	return table.filter(({ cron }) => {
+		for (let minutes = 0; minutes < TURN_MINUTES; minutes++) {
+			if (cronMatches(cron, new Date(turn - minutes * 60000))) {
+				return true;
+			}
+		}
+		return false;
+	}).map(({ workflow }) => workflow);
+}
 
 /**
  * Two minutes after a run was asked for, look at it and ask once more if
@@ -288,32 +400,33 @@ export default {
  * (skip_if_fresh.py). Whatever goes wrong here is logged and goes no further:
  * the run the schedule asked for was asked for.
  */
-export async function again(env, id, due, wait = sleep) {
+export async function again(env, id, due, wait = sleep, workflow = env.WORKFLOW_FILE) {
+	const of = workflow === env.WORKFLOW_FILE ? '' : ` of ${workflow}`;   // fetch.yml's lines stay as they were
 	if (!id) {
-		console.warn(`GitHub did not say which run it created (due ${due}): it cannot be looked at, so it is not asked for again`);
+		console.warn(`GitHub did not say which run${of} it created (due ${due}): it cannot be looked at, so it is not asked for again`);
 		return 'unknown';
 	}
 	const seconds = Number(env.CHECK_AFTER_SECONDS);
 	await wait((Number.isFinite(seconds) && seconds >= 0 && env.CHECK_AFTER_SECONDS !== '' ? seconds : CHECK_AFTER_S) * 1000);
 	let state;
 	try {
-		state = await held(env, id);
+		state = await held(env, id, workflow);
 	} catch (error) {
-		console.error(`Could not look at run ${id} (due ${due}): ${error.message} - not asking again`);
+		console.error(`Could not look at run ${id}${of} (due ${due}): ${error.message} - not asking again`);
 		return 'not checked';
 	}
 	if (!state.held) {
-		console.log(`Run ${id} (due ${due}) two minutes on: ${state.why} - not asking again`);
+		console.log(`Run ${id}${of} (due ${due}) two minutes on: ${state.why} - not asking again`);
 		return 'not held';
 	}
 	try {
-		const answer = await dispatch(env, wait);
+		const answer = await dispatch(env, wait, workflow);
 		const second = runId(answer.body);
-		console.warn(`Run ${id} (due ${due}) two minutes on: ${state.why} - asked again`
+		console.warn(`Run ${id}${of} (due ${due}) two minutes on: ${state.why} - asked again`
 			+ (second ? `: https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${second}` : ''));
 		return 'asked again';
 	} catch (error) {
-		console.error(`Run ${id} (due ${due}) is held and asking again failed: ${error.message}`);
+		console.error(`Run ${id}${of} (due ${due}) is held and asking again failed: ${error.message}`);
 		return 'failed';
 	}
 }
