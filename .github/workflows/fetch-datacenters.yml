@@ -88,9 +88,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update datacenter data $(date -u +'%Y-%m-%d %H:%M UTC')"
-            # Rebase after the commit (a rebase refuses to run with uncommitted
-            # changes) and before the push, so that a commit made to main while
-            # this workflow was running does not get the push rejected.
-            git pull --rebase origin main
-            git push
+            # Other runs push to main too (fetch.yml in the same turn of the Worker): rebase on top of
+            # them and push, trying 3 times (git_push_retry.sh, as fetch.yml).
+            ./git_push_retry.sh
           fi

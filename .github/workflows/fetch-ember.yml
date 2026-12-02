@@ -82,7 +82,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update Ember yearly data $(date -u +'%Y-%m-%d %H:%M UTC')"
-            # The 15-minute fetch pushes to main too: rebase on top of it, then push.
-            git pull --rebase origin main
-            git push
+            # Other runs push to main too (fetch.yml in the same turn of the Worker): rebase on top of
+            # them and push, trying 3 times (git_push_retry.sh, as fetch.yml).
+            ./git_push_retry.sh
           fi

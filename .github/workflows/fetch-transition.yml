@@ -85,6 +85,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update transition data (multi-country) $(date -u +'%Y-%m-%d %H:%M UTC')"
-            git pull --rebase origin main || true
-            git push
+            # Other runs push to main too (fetch.yml in the same turn of the Worker): rebase on top of
+            # them and push, trying 3 times (git_push_retry.sh, as fetch.yml).
+            ./git_push_retry.sh
           fi
