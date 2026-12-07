@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T20:10:09+00:00",
+  "updated": "2026-12-07T23:24:58+00:00",
   "source": "MET Norway Locationforecast 2.0 (api.met.no)",
   "license": {
     "name": "CC BY 4.0",
@@ -20,7 +20,7 @@
       "latitude": 38.72,
       "longitude": -9.14,
       "timezone": "Europe/Lisbon",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -56,7 +56,7 @@
       "latitude": 40.42,
       "longitude": -3.7,
       "timezone": "Europe/Madrid",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -92,8 +92,8 @@
       "latitude": 52.52,
       "longitude": 13.41,
       "timezone": "Europe/Berlin",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T19:16:33Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -128,8 +128,8 @@
       "latitude": 48.86,
       "longitude": 2.35,
       "timezone": "Europe/Paris",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:16:33Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T23:18:36Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -164,7 +164,7 @@
       "latitude": 41.9,
       "longitude": 12.5,
       "timezone": "Europe/Rome",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -200,8 +200,8 @@
       "latitude": 52.37,
       "longitude": 4.9,
       "timezone": "Europe/Amsterdam",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:16:33Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -236,7 +236,7 @@
       "latitude": 50.85,
       "longitude": 4.35,
       "timezone": "Europe/Brussels",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -272,7 +272,7 @@
       "latitude": 48.21,
       "longitude": 16.37,
       "timezone": "Europe/Vienna",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -308,8 +308,8 @@
       "latitude": 46.95,
       "longitude": 7.45,
       "timezone": "Europe/Zurich",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T23:18:36Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -344,8 +344,8 @@
       "latitude": 52.23,
       "longitude": 21.01,
       "timezone": "Europe/Warsaw",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T19:16:33Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -380,8 +380,8 @@
       "latitude": 59.91,
       "longitude": 10.75,
       "timezone": "Europe/Oslo",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:29:06Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T22:28:59Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -390,8 +390,8 @@
       },
       "current": {
         "time": "2026-12-08T00:00",
-        "temperature_2m": -1.0,
-        "wind_speed_10m": 4.7,
+        "temperature_2m": -1.5,
+        "wind_speed_10m": 5.8,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
       },
@@ -404,7 +404,7 @@
           "2026-12-08"
         ],
         "sunshine_duration": [
-          5672.9
+          9161.4
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -416,8 +416,8 @@
       "latitude": 59.33,
       "longitude": 18.07,
       "timezone": "Europe/Stockholm",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:29:06Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T22:29:09Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -426,7 +426,7 @@
       },
       "current": {
         "time": "2026-12-08T00:00",
-        "temperature_2m": 1.6,
+        "temperature_2m": 2.7,
         "wind_speed_10m": 19.1,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
@@ -452,8 +452,8 @@
       "latitude": 55.68,
       "longitude": 12.57,
       "timezone": "Europe/Copenhagen",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:29:06Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T22:29:10Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -462,8 +462,8 @@
       },
       "current": {
         "time": "2026-12-08T00:00",
-        "temperature_2m": 7.6,
-        "wind_speed_10m": 22.7,
+        "temperature_2m": 7.5,
+        "wind_speed_10m": 23.0,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -476,7 +476,7 @@
           "2026-12-08"
         ],
         "sunshine_duration": [
-          26024.0
+          26027.0
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -488,8 +488,8 @@
       "latitude": 60.17,
       "longitude": 24.94,
       "timezone": "Europe/Helsinki",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:29:02Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T22:29:10Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -498,7 +498,7 @@
       },
       "current": {
         "time": "2026-12-08T01:00",
-        "temperature_2m": 2.4,
+        "temperature_2m": 1.5,
         "wind_speed_10m": 19.8,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
@@ -512,7 +512,7 @@
           "2026-12-08"
         ],
         "sunshine_duration": [
-          7837.8
+          10434.6
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -524,7 +524,7 @@
       "latitude": 37.98,
       "longitude": 23.73,
       "timezone": "Europe/Athens",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -560,8 +560,8 @@
       "latitude": 53.35,
       "longitude": -6.26,
       "timezone": "Europe/Dublin",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T23:18:53Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -596,7 +596,7 @@
       "latitude": 51.51,
       "longitude": -0.13,
       "timezone": "Europe/London",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -632,7 +632,7 @@
       "latitude": 44.43,
       "longitude": 26.1,
       "timezone": "Europe/Bucharest",
-      "fetched": "2026-12-07T20:10:09+00:00",
+      "fetched": "2026-12-07T23:24:58+00:00",
       "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
@@ -668,8 +668,8 @@
       "latitude": 42.7,
       "longitude": 23.32,
       "timezone": "Europe/Sofia",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T23:18:53Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -704,8 +704,8 @@
       "latitude": 47.5,
       "longitude": 19.04,
       "timezone": "Europe/Budapest",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:16:33Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T19:17:12Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -740,8 +740,8 @@
       "latitude": 50.08,
       "longitude": 14.44,
       "timezone": "Europe/Prague",
-      "fetched": "2026-12-07T20:10:09+00:00",
-      "forecast_updated_at": "2026-12-07T19:17:12Z",
+      "fetched": "2026-12-07T23:24:58+00:00",
+      "forecast_updated_at": "2026-12-07T19:16:33Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
