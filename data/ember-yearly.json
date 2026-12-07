@@ -1,10 +1,10 @@
 {
- "updated": "2026-11-18T20:49:56+00:00",
+ "updated": "2026-12-07T05:38:04+00:00",
  "license": "cc-by-4.0",
  "source": "Ember, Yearly Electricity Data",
  "url": "https://ember-energy.org/data/yearly-electricity-data/",
  "file": "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv",
- "edition": "2026-11-17T18:34:40+00:00",
+ "edition": "2026-12-01T19:21:39+00:00",
  "countries": {
   "PT": {
    "iso3": "PRT",
@@ -380,8 +380,8 @@
    "iso3": "DNK",
    "year": 2025,
    "share_of_generation_pct": {
-    "renewables": 91.153,
-    "bioenergy": 21.372,
+    "renewables": 91.735,
+    "bioenergy": 20.74,
     "nuclear": 0.0
    },
    "renewables_trend": {
@@ -400,8 +400,8 @@
      79.283,
      80.859,
      86.397,
-     89.233,
-     91.153
+     89.222,
+     91.735
     ]
    },
    "capacity_gw": {
