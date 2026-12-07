@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-07T00:54:48+00:00",
-  "source": "ENTSO-E Transparency Platform, installed capacity per production type (capacity); Ember, Yearly Electricity Data, edition of 2026-11-17, CC BY 4.0 (shares of the generation and their trend, and the capacity of a country ENTSO-E publishes none for)",
+  "updated": "2026-12-07T12:56:00+00:00",
+  "source": "ENTSO-E Transparency Platform, installed capacity per production type (capacity); Ember, Yearly Electricity Data, edition of 2026-12-01, CC BY 4.0 (shares of the generation and their trend, and the capacity of a country ENTSO-E publishes none for)",
   "countries": {
     "PT": {
       "name": "Portugal",
@@ -275,11 +275,11 @@
     "DK": {
       "name": "Denmark",
       "capacity_mw": 11081,
-      "renewable_pct": 91.2,
+      "renewable_pct": 91.7,
       "solar_pct": 29.1,
       "wind_pct": 50.9,
       "hydro_pct": 0,
-      "bio_pct": 21.4,
+      "bio_pct": 20.7,
       "nuclear_pct": 0,
       "solar_mw": 3228,
       "wind_mw": 5638,
@@ -293,7 +293,7 @@
         80.9,
         86.4,
         89.2,
-        91.2
+        91.7
       ],
       "population_m": 5.9,
       "cap_source": "entsoe",
