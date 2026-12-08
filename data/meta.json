@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-08T13:59:53+00:00",
+  "last_update": "2026-12-08T14:12:30+00:00",
   "trigger": "feed_workflow_dispatch",
   "datasets": {
     "spot-prices": {
@@ -11,7 +11,7 @@
     "generation-mix": {
       "exists": true,
       "updated": "2026-12-08T13:54:00.070240+00:00",
-      "size": 11571,
+      "size": 11572,
       "zones": 32
     },
     "cross-border-flows": {
@@ -32,12 +32,12 @@
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-08T13:56:32+00:00",
+      "updated": "2026-12-08T14:10:35+00:00",
       "size": 20300
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-08T13:53:06.478435+00:00",
+      "updated": "2026-12-08T14:08:03.986246+00:00",
       "size": 24322
     },
     "capacity-installed": {
@@ -78,12 +78,12 @@
     "weather": {
       "exists": true,
       "updated": "2026-12-08T11:43:10+00:00",
-      "size": 20174
+      "size": 20188
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-08T13:59:48+00:00",
-      "size": 30616,
+      "updated": "2026-12-08T14:12:25+00:00",
+      "size": 31366,
       "zones": 18
     },
     "outages": {
@@ -94,23 +94,23 @@
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-08T13:59:11+00:00",
+      "updated": "2026-12-08T14:12:18+00:00",
       "zones": 30,
-      "size": 1194310
+      "size": 1194430
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/48074982359",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/48077801297",
   "steps": {
-    "balancing": "success",
+    "balancing": "failure",
     "capacity": "success",
     "commit": "success",
     "entsoe": "success",
-    "forecast": "success",
+    "forecast": "failure",
     "gb": "success",
     "low_prices": "success",
     "omie": "success",
     "open_prices": "success",
-    "outages": "success",
+    "outages": "failure",
     "ree": "success",
     "ren": "success",
     "weather": "success"
