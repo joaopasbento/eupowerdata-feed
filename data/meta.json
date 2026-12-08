@@ -1,43 +1,43 @@
 {
-  "last_update": "2026-12-08T08:17:26+00:00",
+  "last_update": "2026-12-08T08:29:50+00:00",
   "trigger": "feed_workflow_dispatch",
   "datasets": {
     "spot-prices": {
       "exists": true,
-      "updated": "2026-12-08T08:08:14.785622+00:00",
+      "updated": "2026-12-08T08:23:18.261821+00:00",
       "size": 37932,
       "zones": 32
     },
     "generation-mix": {
       "exists": true,
-      "updated": "2026-12-08T08:09:09.710841+00:00",
-      "size": 11242,
+      "updated": "2026-12-08T08:24:06.606782+00:00",
+      "size": 11243,
       "zones": 31
     },
     "cross-border-flows": {
       "exists": true,
-      "updated": "2026-12-08T08:10:11.639303+00:00",
-      "size": 52762,
+      "updated": "2026-12-08T08:24:51.513313+00:00",
+      "size": 52512,
       "corridors": 92
     },
     "ren-generation": {
       "exists": true,
-      "updated": "2026-12-08T08:09:09.710841+00:00",
-      "size": 494
+      "updated": "2026-12-08T08:24:06.606782+00:00",
+      "size": 495
     },
     "ree-generation": {
       "exists": true,
-      "updated": "2026-12-08T08:09:09.710841+00:00",
+      "updated": "2026-12-08T08:24:06.606782+00:00",
       "size": 694
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-08T08:13:12+00:00",
+      "updated": "2026-12-08T08:26:58+00:00",
       "size": 10239
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-08T08:08:09.387664+00:00",
+      "updated": "2026-12-08T08:23:14.113724+00:00",
       "size": 24322
     },
     "capacity-installed": {
@@ -67,13 +67,13 @@
     },
     "low-prices": {
       "exists": true,
-      "updated": "2026-12-08T08:17:07+00:00",
+      "updated": "2026-12-08T08:29:49+00:00",
       "size": 106730
     },
     "balancing-prices": {
       "exists": true,
-      "updated": "2026-12-08T08:13:16+00:00",
-      "size": 235191
+      "updated": "2026-12-08T08:27:02+00:00",
+      "size": 235298
     },
     "weather": {
       "exists": true,
@@ -82,24 +82,24 @@
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-08T08:17:08+00:00",
+      "updated": "2026-12-08T08:29:49+00:00",
       "size": 18342,
       "zones": 18
     },
     "outages": {
       "exists": true,
-      "updated": "2026-12-08T08:14:32+00:00",
+      "updated": "2026-12-08T08:27:37+00:00",
       "zones": 35,
-      "size": 750308
+      "size": 754849
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-08T08:16:22+00:00",
+      "updated": "2026-12-08T08:29:27+00:00",
       "zones": 30,
-      "size": 1193319
+      "size": 1193291
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/48016687671",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/48019025914",
   "steps": {
     "balancing": "success",
     "capacity": "success",
