@@ -1,15 +1,15 @@
 {
   "status": "ok",
   "endpoint": "https://web-api.tp.entsoe.eu/api",
-  "time": "2026-12-09T01:41:55.306411+00:00",
+  "time": "2026-12-09T01:55:55.610034+00:00",
   "prices_zones": 32,
-  "generation_zones": 32,
+  "generation_zones": 30,
   "flow_corridors": 92,
-  "run_started": "2026-12-09T01:38:04.462136+00:00",
-  "prices_zones_fetched": 27,
-  "prices_zones_carried_over": 5,
-  "generation_zones_fetched": 27,
-  "generation_zones_carried_over": 5,
+  "run_started": "2026-12-09T01:53:01.888571+00:00",
+  "prices_zones_fetched": 32,
+  "prices_zones_carried_over": 0,
+  "generation_zones_fetched": 30,
+  "generation_zones_carried_over": 0,
   "flow_corridors_fetched": 92,
   "flow_corridors_carried_over": 0
 }
