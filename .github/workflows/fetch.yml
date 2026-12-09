@@ -79,11 +79,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 1
         run: python fetch_ree.py
-      - name: Portugal generation (REN, else the ENTSO-E PT zone)
+      - name: Portugal generation (copy of the ENTSO-E PT zone)
         id: ren
         if: ${{ !cancelled() && steps.fresh.outputs.skip != 'true' }}
         continue-on-error: true
-        timeout-minutes: 2
+        timeout-minutes: 1
         run: python fetch_ren.py
       - name: OMIE day-ahead prices
         id: omie

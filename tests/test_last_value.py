@@ -113,6 +113,19 @@ class Generation(unittest.TestCase):
                          'data of 16 Nov 09:00, 80 min before the run; '
                          'consumption, not in the mix: Hydro Pumped Storage 900 MW (16 Nov 09:00)')
 
+    def test_batteries_are_energy_storage_not_other(self):
+        # B25 was missing from PSR_MAP until 9 Dec 2026 and the batteries went into "Other".
+        got = fe.latest_generation(document(
+            series('2026-11-16 09:00', [250] * 4, minutes=15, psr='B25'),
+            series('2026-11-16 09:00', [80] * 4, minutes=15, psr='B25', out=True),
+            series('2026-11-16 09:00', [40] * 4, minutes=15, psr='B20'),
+            series('2026-11-16 09:00', [1000] * 4, minutes=15, psr='B16')), NOW)
+        self.assertEqual(got['mix'], {'Energy storage': 250.0, 'Other': 40.0, 'Solar': 1000.0})
+        self.assertEqual(got['consumption'], [('Energy storage', iso('2026-11-16 09:45:00'), 80.0)])
+        # Neither renewable nor counted out of the total: 1 000 of 1 290 MW.
+        entry = fe.generation_entry({'mix': got['mix'], 'data_time': got['data_time']})
+        self.assertEqual((entry['total_mw'], entry['renewable_pct']), (1290.0, 77.5))
+
     def test_a_technology_that_only_consumes_is_not_in_the_mix(self):
         got = fe.latest_generation(document(
             series('2026-11-16 00:00', [12] * 10, psr='B20', out=True),

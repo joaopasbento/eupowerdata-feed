@@ -218,6 +218,13 @@ PSR_MAP = {
     'B15': 'Other renewable', 'B16': 'Solar',
     'B17': 'Waste', 'B18': 'Wind Offshore',
     'B19': 'Wind Onshore', 'B20': 'Other',
+    # Batteries. Until 9 Dec 2026 they were added to "Other", the code being
+    # missing here. Storage gives back what it took from the grid: it is not
+    # renewable (not in RENEWABLE_TYPES) and has no emissions of its own
+    # (the site works out the carbon intensity from the mix). What a battery
+    # takes in while charging is consumption and stays out of the mix, as
+    # for pumped storage (latest_generation).
+    'B25': 'Energy storage',
 }
 
 RENEWABLE_TYPES = [

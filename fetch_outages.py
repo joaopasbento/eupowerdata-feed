@@ -164,7 +164,7 @@ UNITS = {'A80': 'generation_unit', 'A77': 'production_unit'}
 STATUS = {None: 'active', 'A05': 'active', 'A09': 'cancelled', 'A13': 'withdrawn'}
 PHASES = ('ongoing', 'upcoming', 'ended')
 ASSETS = {'B21': 'AC link', 'B22': 'DC link', 'B23': 'Substation', 'B24': 'Transformer'}
-TECHNOLOGY = {**fe.PSR_MAP, 'B25': 'Energy storage'}
+TECHNOLOGY = fe.PSR_MAP                     # B25, batteries, is 'Energy storage' there
 
 KNOWN_ISSUE = ('ENTSO-E notice of 17 Nov 2026: because of a technical issue on the Transparency Platform, the '
                'unavailability of production and generation units (15.1.A-D) may be partially or completely '

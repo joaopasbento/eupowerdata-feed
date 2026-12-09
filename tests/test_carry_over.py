@@ -834,8 +834,7 @@ class TheCopiesOfPortugalAndSpain(Feed):
         # ... and the time its data are for, which is not the later run's either.
         self.assertEqual((spain['data_time'], portugal['data_time']), (NINE, NINE))
         self.assertEqual(list(spain), ['updated', 'source', 'mix', 'total_mw', 'renewable_pct', 'data_time'])
-        self.assertEqual(list(portugal),
-                         ['updated', 'source', 'fallback', 'mix', 'total_mw', 'renewable_pct', 'data_time'])
+        self.assertEqual(list(portugal), ['updated', 'source', 'mix', 'total_mw', 'renewable_pct', 'data_time'])
 
     def test_take_the_time_of_a_zone_of_this_run(self):
         self.entsoe(MORNING, generation={'PT': 4000, 'ES': 30000})
