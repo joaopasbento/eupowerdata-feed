@@ -42,25 +42,33 @@ class SameFile(unittest.TestCase):
             self.assertEqual(list(country), list(self.served['countries'][code]), code)
 
     def test_what_does_not_come_from_ember_is_what_the_site_served(self):
-        """ENTSO-E's capacity, and the table of names, population and targets."""
-        fields = ('name', 'capacity_mw', 'solar_pct', 'wind_pct', 'hydro_pct', 'solar_mw', 'wind_mw', 'hydro_mw',
-                  'target', 'target_year', 'population_m', 'cap_source', 'cap_year')
+        """The table of names, population and targets; and ENTSO-E's capacity
+        for Kosovo, the one country Ember has no capacity for."""
         for code, served in self.served['countries'].items():
-            if code == 'GB':
-                continue
             country = self.result['countries'][code]
-            self.assertEqual([country[f] for f in fields], [served[f] for f in fields], code)
-        gb, served = self.result['countries']['GB'], self.served['countries']['GB']
-        for field in ('name', 'target', 'target_year', 'population_m'):
-            self.assertEqual(gb[field], served[field], field)
+            for field in ('name', 'target', 'target_year', 'population_m'):
+                self.assertEqual(country[field], served[field], (code, field))
+        fields = ('capacity_mw', 'solar_pct', 'wind_pct', 'hydro_pct', 'solar_mw', 'wind_mw', 'hydro_mw',
+                  'cap_source', 'cap_year')
+        xk, served = self.result['countries']['XK'], self.served['countries']['XK']
+        self.assertEqual([xk[f] for f in fields], [served[f] for f in fields])
 
     def test_the_source_says_where_the_numbers_come_from(self):
         source = self.result['source']
         self.assertNotIn('RenewableNodes', source)
         for part in ('ENTSO-E', 'Ember, Yearly Electricity Data', 'edition of 2026-11-17', 'CC BY 4.0'):
             self.assertIn(part, source)
+        self.assertTrue(source.startswith('Ember'))
         self.assertEqual({c['cap_source'] for c in self.result['countries'].values()}, {'entsoe', 'ember'})
-        self.assertEqual([code for code, c in self.result['countries'].items() if c['cap_source'] == 'ember'], ['GB'])
+        self.assertEqual([code for code, c in self.result['countries'].items() if c['cap_source'] == 'entsoe'], ['XK'])
+
+    def test_portugal_has_embers_solar(self):
+        """Capacity (GW) of Portugal in 2025, by hand: Solar 6.95, Wind 5.61,
+        Hydro 8.37, Bioenergy 0.66, Other renewables 0.04 (ENTSO-E: 2 589 MW of solar)."""
+        pt = self.result['countries']['PT']
+        self.assertEqual((pt['capacity_mw'], pt['solar_mw'], pt['wind_mw'], pt['hydro_mw']),
+                         (21630, 6950, 5610, 8370))
+        self.assertEqual((pt['cap_source'], pt['cap_year']), ('ember', 2025))
 
 
 class NumbersOfEmber(unittest.TestCase):
@@ -115,16 +123,32 @@ class Sources(unittest.TestCase):
              'capacity_gw': {'year': 2024, 'solar': 5.0, 'wind': 6.1, 'hydro': 8.0, 'bioenergy': 0.7,
                              'other_renewables': 0.2}}
 
-    def test_entsoe_capacity_comes_first(self):
-        entsoe = {'PT': {'year': 2025, 'capacity_mw': 13311, 'solar_mw': 2589, 'wind_mw': 5391, 'hydro_mw': 4644}}
-        pt = mc.merge(entsoe, {'PT': self.EMBER})['PT']
+    ENTSOE = {'PT': {'year': 2025, 'capacity_mw': 13311, 'solar_mw': 2589, 'wind_mw': 5391, 'hydro_mw': 4644,
+                     'biomass_mw': 687, 'geothermal_mw': 30, 'other_ren_mw': 20}}
+
+    def test_embers_capacity_comes_first(self):
+        pt = mc.merge(self.ENTSOE, {'PT': self.EMBER})['PT']
         self.assertEqual((pt['capacity_mw'], pt['solar_mw'], pt['wind_mw'], pt['hydro_mw']),
-                         (13311, 2589, 5391, 4644))
-        self.assertEqual((pt['solar_pct'], pt['wind_pct'], pt['hydro_pct']), (19.5, 40.5, 34.9))
-        self.assertEqual((pt['cap_source'], pt['cap_year']), ('entsoe', 2025))
+                         (20000, 5000, 6100, 8000))
+        self.assertEqual((pt['solar_pct'], pt['wind_pct'], pt['hydro_pct']), (25, 30.5, 40))
+        self.assertEqual((pt['cap_source'], pt['cap_year']), ('ember', 2024))
         self.assertEqual((pt['renewable_pct'], pt['bio_pct'], pt['nuclear_pct']), (80.9, 6.6, 0))
         self.assertEqual((pt['name'], pt['population_m'], pt['target'], pt['target_year']),
                          ('Portugal', 10.3, 85, 2030))
+
+    def test_a_source_ember_has_no_value_for_comes_from_entsoe(self):
+        """Ember with no hydro and no other renewables: ENTSO-E's hydro, and its
+        geothermal and other renewables put together; Ember's year."""
+        capacity = {'year': 2024, 'solar': 5.0, 'wind': 6.1, 'hydro': None, 'bioenergy': 0.7}
+        pt = mc.merge(self.ENTSOE, {'PT': dict(self.EMBER, capacity_gw=capacity)})['PT']
+        self.assertEqual((pt['solar_mw'], pt['wind_mw'], pt['hydro_mw']), (5000, 6100, 4644))
+        self.assertEqual(pt['capacity_mw'], 5000 + 6100 + 4644 + 700 + 50)
+        self.assertEqual((pt['cap_source'], pt['cap_year']), ('ember+entsoe', 2024))
+
+    def test_a_source_neither_has_stays_out(self):
+        capacity = {'year': 2024, 'solar': 5.0, 'wind': 6.1, 'hydro': 8.0, 'bioenergy': 0.7}
+        pt = mc.merge({'PT': {'year': 2025, 'capacity_mw': 100, 'solar_mw': 100}}, {'PT': dict(self.EMBER, capacity_gw=capacity)})['PT']
+        self.assertEqual((pt['capacity_mw'], pt['cap_source']), (19800, 'ember'))
 
     def test_embers_capacity_when_entsoe_has_none(self):
         """The five renewable sources make the total; the year is Ember's."""

@@ -430,7 +430,7 @@ def check_capacity(doc, path, broken):
         broken.append(f'{path}: top-level keys changed, or a country lost a field the site reads')
         return 'broken'
     sources = sorted({country['cap_source'] for country in countries.values()})
-    if not set(sources) <= {'entsoe', 'ember'} or 'Ember' not in str(doc['source']):
+    if not set(sources) <= {'entsoe', 'ember', 'ember+entsoe'} or 'Ember' not in str(doc['source']):
         broken.append(f'{path}: the capacity comes from {sources}, or `source` does not name Ember')
     return f"{len(countries)} countries, capacity from {', '.join(sources)}"
 

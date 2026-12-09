@@ -7,19 +7,25 @@ eew_fetch_renewablenodes_capacity(), which is where the file's name and the
 rounding come from). It makes no request: it puts together three things that
 are in the repository.
 
-  - data/capacity-installed.json (ENTSO-E A68, written by fetch_capacity.py):
-    the installed renewable capacity in MW, total and per technology. Primary
-    source of the capacity.
   - data/ember-yearly.json (Ember's Yearly Electricity Data, CC BY 4.0,
     written by fetch_ember.py): the share of renewables in the generation of
     the last complete year (`renewable_pct`) and of the seven years that end
     in it (`trend`, oldest first), and the share of bioenergy and of nuclear
     in the generation of that year (`bio_pct`, `nuclear_pct`), all rounded to
-    one decimal and never over 100. And the capacity, for a country ENTSO-E
-    publishes none for (today only the United Kingdom): Ember's capacity of
-    each renewable source, with the definition of fetch_capacity.py (solar,
-    wind, hydro, bioenergy and the other renewables), `cap_source` "ember"
-    and, in `cap_year`, the year Ember's capacity is of.
+    one decimal and never over 100. And the capacity, since 9 Dec 2026 the
+    primary source of it: Ember's capacity of each renewable source of its
+    last complete year (solar, wind, hydro, bioenergy and the other
+    renewables), with `cap_source` "ember" and, in `cap_year`, that year.
+    ENTSO-E's capacity left out much of the small and rooftop solar (2 589 MW
+    for Portugal in 2025, where Ember has 6 950 and ENTSO-E's own generation
+    went past 2 900 at midday), and it is not among ENTSO-E's data free to
+    reuse.
+  - data/capacity-installed.json (ENTSO-E A68, written by fetch_capacity.py):
+    the installed renewable capacity in MW, total and per technology. The
+    reserve: for a country Ember has no capacity for (today only Kosovo),
+    `cap_source` "entsoe" and ENTSO-E's year; and for a source Ember has no
+    value for in a country it has (none today), that source from ENTSO-E,
+    with `cap_source` "ember+entsoe" and Ember's year.
   - COUNTRIES, below: each country's name, population, renewable target and
     the year of the target.
 
@@ -82,8 +88,14 @@ COUNTRIES = {
 }
 EU_CODES = list(COUNTRIES)
 
-# Ember's renewable sources, the ones fetch_capacity.py counts for ENTSO-E.
+# Ember's renewable sources, the ones fetch_capacity.py counts for ENTSO-E,
+# and the fields of capacity-installed.json each one is taken from when Ember
+# has no value for it. Neither counts pumped storage in hydro (ENTSO-E's B10
+# is left out by fetch_capacity.py; Ember's "Hydro" has no pumped storage), and
+# Ember's other renewables are ENTSO-E's geothermal, marine and other renewable.
 EMBER_RENEWABLES = ('solar', 'wind', 'hydro', 'bioenergy', 'other_renewables')
+ENTSOE_FIELDS = {'solar': ('solar_mw',), 'wind': ('wind_mw',), 'hydro': ('hydro_mw',),
+                 'bioenergy': ('biomass_mw',), 'other_renewables': ('geothermal_mw', 'other_ren_mw')}
 
 
 def _float(value):
@@ -116,19 +128,30 @@ def _share(value):
     return php_round(min(max(float(value), 0.0), 100.0), 1)
 
 
-def ember_capacity(country):
-    """(total, solar, wind, hydro, year) in MW of the renewable capacity
-    Ember has for a country, or None when it has none."""
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def ember_capacity(country, entsoe=None):
+    """(total, solar, wind, hydro, year, source) in MW of the renewable
+    capacity Ember has for a country, a source it has no value for taken from
+    ENTSO-E's `entsoe` when that has one (source "ember+entsoe", else
+    "ember"); or None when Ember has no capacity for the country."""
     capacity = (country or {}).get('capacity_gw')
     if not isinstance(capacity, dict):
         return None
-    mw = {name: Decimal(repr(float(capacity[name]))) * 1000 for name in EMBER_RENEWABLES
-          if isinstance(capacity.get(name), (int, float)) and not isinstance(capacity.get(name), bool)}
-    total = sum(mw.values(), Decimal(0))
-    if total <= 0:
+    mw = {name: Decimal(repr(float(capacity[name]))) * 1000 for name in EMBER_RENEWABLES if _is_number(capacity.get(name))}
+    if sum(mw.values(), Decimal(0)) <= 0:
         return None
+    source = 'ember'
+    for name in EMBER_RENEWABLES:
+        values = [(entsoe or {}).get(field) for field in ENTSOE_FIELDS[name]]
+        if name not in mw and any(_is_number(value) and value > 0 for value in values):
+            mw[name] = sum((Decimal(repr(float(value))) for value in values if _is_number(value)), Decimal(0))
+            source = 'ember+entsoe'
+    total = sum(mw.values(), Decimal(0))
     return (php_round(total), php_round(mw.get('solar', 0)), php_round(mw.get('wind', 0)),
-            php_round(mw.get('hydro', 0)), capacity.get('year'))
+            php_round(mw.get('hydro', 0)), capacity.get('year'), source)
 
 
 def merge(entsoe_countries, ember_countries):
@@ -140,17 +163,16 @@ def merge(entsoe_countries, ember_countries):
         e = entsoe_countries.get(code)
         m = ember_countries.get(code) or {}
 
-        # Capacity (total and per-type MW): ENTSO-E first, Ember otherwise.
-        from_ember = ember_capacity(m)
-        if e and _float(e.get('capacity_mw')) > 0:
+        # Capacity (total and per-type MW): Ember first, ENTSO-E otherwise.
+        from_ember = ember_capacity(m, e)
+        if from_ember:
+            cap_mw, solar_mw, wind_mw, hydro_mw, cap_year, cap_src = from_ember
+        elif e and _float(e.get('capacity_mw')) > 0:
             cap_mw = php_round(_float(e['capacity_mw']))
             solar_mw = php_round(_float(e.get('solar_mw')))
             wind_mw = php_round(_float(e.get('wind_mw')))
             hydro_mw = php_round(_float(e.get('hydro_mw')))
             cap_src, cap_year = 'entsoe', e.get('year')
-        elif from_ember:
-            cap_mw, solar_mw, wind_mw, hydro_mw, cap_year = from_ember
-            cap_src = 'ember'
         else:
             continue
 
@@ -176,7 +198,7 @@ def merge(entsoe_countries, ember_countries):
             'target_year': target_year,
             'trend': [_share(value) for value in trend],
             'population_m': population,
-            'cap_source': cap_src,                                   # 'entsoe' | 'ember'
+            'cap_source': cap_src,                                   # 'ember' | 'ember+entsoe' | 'entsoe'
             'cap_year': cap_year,
         }
     return countries
@@ -186,9 +208,9 @@ def source_of(ember):
     """The file's `source`: where its numbers come from."""
     edition = parse_time((ember or {}).get('edition'))
     of = f', edition of {edition.date().isoformat()}' if edition else ''
-    return ('ENTSO-E Transparency Platform, installed capacity per production type (capacity); '
-            f'Ember, Yearly Electricity Data{of}, CC BY 4.0 (shares of the generation and their trend, '
-            'and the capacity of a country ENTSO-E publishes none for)')
+    return (f'Ember, Yearly Electricity Data{of}, CC BY 4.0 (capacity, shares of the generation and their '
+            'trend); ENTSO-E Transparency Platform, installed capacity per production type (the capacity of a '
+            'country or a source Ember has none for)')
 
 
 def build(entsoe, ember, updated=None):

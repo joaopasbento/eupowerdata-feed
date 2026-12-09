@@ -79,7 +79,7 @@ Three files are read by a run, or rewritten by it only now and then, so their ti
 | --- | --- | --- |
 | `data/fx-rates.json` | `fx_rates.py`, called by the balancing step | `rates` with a day for each currency (the zloty and the leu among them), `fixed` with the lev and the Bosnian mark |
 | `data/ember-yearly.json` | `fetch_ember.py`, in `fetch-ember.yml` (weekly) | `license` `cc-by-4.0`, `source`, `edition`, and the 32 countries, each with its share of renewables and a trend of seven years |
-| `data/renewablenodes-capacity.json` | `merge_capacity.py`, which makes no request | the four top-level keys and, in each country, the 17 fields the site reads, in their order; `cap_source` is `entsoe` or `ember`; `source` names Ember |
+| `data/renewablenodes-capacity.json` | `merge_capacity.py`, which makes no request | the four top-level keys and, in each country, the 17 fields the site reads, in their order; `cap_source` is `ember`, `ember+entsoe` or `entsoe`; `source` names Ember |
 
 Two more things are read off the run itself: the result of each of the newer steps, and how long the whole job took. The job must fit in the cadence of 15 minutes; over 13 it is `REAL RUN BROKEN`, whatever the files say.
 
