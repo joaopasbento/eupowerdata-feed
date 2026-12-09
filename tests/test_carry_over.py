@@ -275,7 +275,9 @@ class TheFirstRunAfterMidnight(Feed):
         self.entsoe(self.NIGHT, prices={'PT': 50}, generation={'PT': 4000}, flows={('PT', 'ES'): 1000})
         for label in ('Generation', 'Flow'):
             for url in self.asked[label]:
-                self.assertIn('periodStart=202611160000&periodEnd=202611170100', url, label)
+                # At least the last 24 hours; in the first hours of a delivery day, from the start of the day
+                # before (23:00 UTC on the 15th), for its mean in the archive.
+                self.assertIn('periodStart=202611152300&periodEnd=202611170100', url, label)
         for url in self.asked['Prices']:
             self.assertIn('periodStart=202611162300&periodEnd=202611172300', url)   # the market's day
 

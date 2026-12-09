@@ -2,6 +2,11 @@ name: Rewrite parts of the archive
 # Started by hand. Corrections to the archive that need ENTSO-E, each made
 # once, by the cheap way: one request for a year instead of one for a day.
 #
+#   day-means          The generation and the flows of each past day as the
+#                      mean of the delivery day, not its last instant: see
+#                      "The means of a day in the archive" in
+#                      backfill_archive.py. The years are done from the most
+#                      recent.
 #   italy-generation   Italy's generation by the country, not the North zone,
 #                      in the days before 18 Nov 2026: see "Italy's generation
 #                      in the archive" in backfill_archive.py.
@@ -26,7 +31,7 @@ on:
       what:
         description: Which part to rewrite
         type: choice
-        options: [italy-generation, low-prices, forecast-days]
+        options: [day-means, italy-generation, low-prices, forecast-days]
         required: true
       years:
         description: Years, separated by spaces. Empty for every year there is something to do in (low-prices - the year in course)
@@ -52,6 +57,12 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1   # v6.3.0
         with:
           python-version: '3.12'
+      - name: The means of each day
+        if: ${{ inputs.what == 'day-means' }}
+        env:
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+          YEARS: ${{ inputs.years }}
+        run: python backfill_archive.py --rewrite-day-means $YEARS
       - name: Italy's generation by the country
         if: ${{ inputs.what == 'italy-generation' }}
         env:

@@ -418,11 +418,18 @@ class Elexon(unittest.TestCase):
         self.assertIsNone(gen)
 
     def test_the_price_is_still_asked_for_today_only(self):
-        price, asked = self.run_with(fetch_gb.fetch_gb_price,
-                                     {'market-index': self.MID, 'frankfurter': {'rates': {'EUR': 1.2}}})
+        rates = fetch_gb.fx_rates.Rates({'GBP': {'2026-11-16': 0.8}})        # the last rate before the day
+        with mock.patch.object(fetch_gb.fx_rates, 'load', lambda: rates):
+            price, asked = self.run_with(fetch_gb.fetch_gb_price, {'market-index': self.MID})
         self.assertIn('from=2026-11-17T00%3A00Z&to=2026-11-17T01%3A08Z', asked[0])
-        self.assertEqual(price['prices'], [{'time': '00:00', 'hour': 0, 'price': 96.0}])
+        self.assertEqual(len(asked), 1)                                     # no request for the exchange rate
+        self.assertEqual(price['prices'], [{'time': '00:00', 'hour': 0, 'price': 100.0}])
         self.assertNotIn('data_time', price)
+
+    def test_with_no_rate_for_the_pound_there_is_no_price(self):
+        with mock.patch.object(fetch_gb.fx_rates, 'load', lambda: fetch_gb.fx_rates.Rates({})):
+            price, _asked = self.run_with(fetch_gb.fetch_gb_price, {'market-index': self.MID})
+        self.assertIsNone(price)
 
 
 if __name__ == '__main__':

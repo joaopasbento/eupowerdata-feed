@@ -85,10 +85,10 @@ def fetch_prices_for_date(base, target_date):
 # ---------------------------------------------------------------------------
 #
 # Both are read by the code of the regular runs (fetch_entsoe.fetch_generation
-# and fetch_flows), given the end of the day as the instant they are of: the
-# last second of the UTC day, which is what a file of the backfill has always
-# had (the last value of the day). That code asks for the 24 hours before the
-# instant, reads the real length of the intervals, puts back the points
+# and fetch_flows), given the end of the delivery day as the instant they are
+# of, so that they work out the means of that day (see "The mean of a day" in
+# fetch_entsoe.py; until 9 Dec 2026 a file of the backfill had the last value
+# of the UTC day). That code asks for the hours before the instant, reads the real length of the intervals, puts back the points
 # curveType A03 leaves out, leaves consumption out of the mix, asks for
 # Italy's generation by the country and for three borders between the zones
 # that touch, and makes the `net` block only from the pairs that have a
@@ -119,31 +119,33 @@ def _gently():
 
 
 def fetch_gen_for_date(base, target_date):
-    """The generation mix of each zone at the end of a past UTC day, in the
+    """The mean generation mix of each zone over a past delivery day, in the
     shape of generation-mix.json, with `date` and the source marked as
     backfilled."""
     _gently()
-    got = fe.fetch_generation(base, time.monotonic() + DAY_BUDGET_S, now=end_of_day(target_date))
+    got = fe.fetch_generation(base, time.monotonic() + DAY_BUDGET_S,
+                              now=fe.carry_over.day_bounds(target_date)[1])
     return {
         'updated': datetime.now(timezone.utc).isoformat(),
         'date': target_date.strftime('%Y-%m-%d'),
         'source': 'ENTSO-E Transparency Platform (backfilled)',
-        'zones': got['zones'],
+        'zones': (got.get('day_mean') or {}).get('zones') or {},
     }
 
 
 def fetch_flows_for_date(base, target_date):
-    """The flows of each corridor at the end of a past UTC day and the net
+    """The mean flow of each corridor over a past delivery day and the net
     flow of each pair, in the shape of cross-border-flows.json, with `date`
     and the source marked as backfilled."""
     _gently()
-    got = fe.fetch_flows(base, time.monotonic() + DAY_BUDGET_S, now=end_of_day(target_date))
+    got = fe.fetch_flows(base, time.monotonic() + DAY_BUDGET_S, now=fe.carry_over.day_bounds(target_date)[1])
+    corridors = (got.get('day_mean') or {}).get('corridors') or {}
     return {
         'updated': datetime.now(timezone.utc).isoformat(),
         'date': target_date.strftime('%Y-%m-%d'),
         'source': 'ENTSO-E Transparency Platform (backfilled)',
-        'corridors': got['corridors'],
-        'net': got['net'],
+        'corridors': corridors,
+        'net': fe.net_of_means(corridors),
     }
 
 
@@ -512,10 +514,207 @@ def rewrite_italy_generation(base, years=None, ask=_ask, sleep=time.sleep, commi
     return 1 if failed else 0
 
 
+# ---------------------------------------------------------------------------
+# The means of a day in the archive
+# ---------------------------------------------------------------------------
+#
+# Until 9 Dec 2026 a file of generation or of flows of a past day had the last
+# instant of that day (about 23:00 UTC: the mix of the night, with no solar).
+# The files now have the mean of the delivery day (see "The mean of a day" in
+# fetch_entsoe.py), and `python backfill_archive.py --rewrite-day-means
+# [years]` puts the days already in the archive in that shape, by the cheap
+# way: one request for each zone and each corridor's link and year (about 140
+# a year), or for the most ENTSO-E accepts (see ask_span), where day by day
+# it would be about 140 a day. The years are done from the most recent to the
+# oldest, each published as soon as it is done.
+#
+#   - Only the files that still have a zone or corridor of ENTSO-E without
+#     `period` "day_mean" are rewritten, so a second run takes up where the
+#     first left off. The day before the one in course is left to the regular
+#     runs, which work out its mean in the first hours of the day.
+#   - Every zone and corridor of ENTSO-E is worked out again and written in
+#     the file's place; one ENTSO-E has no data for on that day leaves the file
+#     (its old value was not of that day either). A zone that does not come
+#     from ENTSO-E stays as it is.
+#   - A request that fails is repeated and then asked in halves. If a part of
+#     a year cannot be had, no file of that dataset and year is written and
+#     the run ends in failure, to be started again.
+
+FLOW_FILES = 'data/archive/cross-border-flows-{day}.json'
+MEAN_SAMPLE = ('PT', 'ES', 'DE')            # zones shown, before and after, in the log of each year
+
+
+def _is_mean(entry):
+    return isinstance(entry, dict) and entry.get('period') == fe.DAY_MEAN
+
+
+def means_to_do(pattern, key, today=None):
+    """{day: document} of the files of a dataset (pattern GENERATION_FILES or
+    FLOW_FILES, key 'zones' or 'corridors') that still have an entry of
+    ENTSO-E that is not a day mean, up to two days before the day in course."""
+    today = today or fe.carry_over.delivery_day(datetime.now(timezone.utc))
+    prefix = os.path.basename(pattern).split('{')[0]
+    found = {}
+    for path in sorted(glob.glob(pattern.format(day='*'))):
+        try:
+            day = date.fromisoformat(os.path.basename(path)[len(prefix):-len('.json')])
+            with open(path, encoding='utf-8') as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if day >= today - timedelta(days=1):
+            continue
+        entries = doc.get(key) if isinstance(doc, dict) else None
+        if isinstance(entries, dict) and any(not _is_mean(entry) for name, entry in entries.items()
+                                             if name not in fe.ELEXON_ZONES):
+            found[day] = doc
+    return found
+
+
+def _generation_codes():
+    """The codes fetch_entsoe.fetch_generation asks for."""
+    return [code for code in fe.GEN_COUNTRIES + ['NO1', 'NO2', 'SE1', 'SE3', 'DK1', 'DK2'] if fe.ZONES.get(code, '')]
+
+
+def generation_means_of_span(base, code, days, first, last, expected, ask=_ask, sleep=time.sleep):
+    """{day: means} of a zone (fetch_entsoe.generation_means) for the days of
+    `days` between `first` and `last`."""
+    def read(text, first, last):
+        return fe.generation_means(fe.read_series(text), [day for day in days if first <= day <= last])
+
+    return ask_span(base, {'documentType': 'A75', 'processType': 'A16', 'in_Domain': fe.GEN_ZONES[code]},
+                    code, first, last, read, expected, ask, sleep)
+
+
+def flow_intervals_of_span(base, link, days, first, last, expected, ask=_ask, sleep=time.sleep):
+    """{day: [(start, length, MW)]} of a link (fetch_entsoe.flow_intervals)."""
+    def read(text, first, last):
+        return fe.flow_intervals(fe.read_series(text), [day for day in days if first <= day <= last])
+
+    params = {'documentType': 'A11', 'in_Domain': fe.LINK_ZONES[link[1]], 'out_Domain': fe.LINK_ZONES[link[0]]}
+    return ask_span(base, params, f'{link[0]}→{link[1]}', first, last, read, expected, ask, sleep)
+
+
+def _sample(zones):
+    return ', '.join(f"{name} {zones[name].get('total_mw', 0):.0f} MW ({zones[name].get('mix', {}).get('Solar', 0):.0f} solar)"
+                     for name in MEAN_SAMPLE if name in (zones or {}))
+
+
+def _rewrite(path, old, key, entries, now):
+    """Write a file with the new entries of ENTSO-E in place of the old ones. Returns the names that left it."""
+    before = old.get(key) or {}
+    kept = {name: entry for name, entry in before.items() if name in fe.ELEXON_ZONES}
+    order = fe.GEN_ORDER if key == 'zones' else fe.FLOW_ORDER
+    merged = dict(entries, **kept)
+    doc = dict(old, updated=now)
+    doc[key] = {name: merged[name] for name in order + [n for n in merged if n not in order] if name in merged}
+    if key == 'corridors':
+        doc['net'] = fe.net_of_means(doc[key])
+    fe.write_json(path, doc, separators=(',', ':'))
+    return [name for name in before if name not in merged]
+
+
+def rewrite_generation_year(base, year, waiting, ask=_ask, sleep=time.sleep):
+    """The generation files of a year in `waiting` ({day: document}), as day
+    means. Returns (files written, {zone: days it left}) or raises RewriteFailed."""
+    days = sorted(day for day in waiting if day.year == year)
+    if not days:
+        return 0, {}
+    parent = {zone: country for country, zones in fe.CONSOLIDATE.items() for zone in zones}
+    found = {}
+    for code in _generation_codes():
+        name = parent.get(code, code)
+        expected = any(name in (waiting[day].get('zones') or {}) for day in days)
+        started = time.monotonic()
+        found[code] = generation_means_of_span(base, code, days, days[0], days[-1], expected, ask, sleep)
+        print(f'  generation {code}: {len(found[code])} days [{time.monotonic() - started:.0f}s]')
+    now = datetime.now(timezone.utc).isoformat()
+    left = {}
+    for n, day in enumerate(days):
+        zones = fe.zone_means(found, day, now)
+        if n in (0, len(days) // 2, len(days) - 1):
+            print(f'  {day}: before {_sample(waiting[day].get("zones"))}; the mean {_sample(zones)}')
+        for name in _rewrite(GENERATION_FILES.format(day=day.isoformat()), waiting[day], 'zones', zones, now):
+            left.setdefault(name, []).append(day)
+    return len(days), left
+
+
+def rewrite_flow_year(base, year, waiting, ask=_ask, sleep=time.sleep):
+    """The flow files of a year in `waiting`, as day means (see rewrite_generation_year)."""
+    days = sorted(day for day in waiting if day.year == year)
+    if not days:
+        return 0, {}
+    by_day = {day: {} for day in days}
+    now = datetime.now(timezone.utc).isoformat()
+    for frm, to in fe.FLOW_CORRIDORS:
+        links = fe.flow_links(frm, to)
+        if not all(fe.LINK_ZONES.get(a) and fe.LINK_ZONES.get(b) for a, b in links):
+            continue
+        name = f'{frm}→{to}'
+        expected = any(name in (waiting[day].get('corridors') or {}) for day in days)
+        started = time.monotonic()
+        parts = [flow_intervals_of_span(base, link, days, days[0], days[-1], expected, ask, sleep) for link in links]
+        count = 0
+        for day in days:
+            entry = fe.corridor_mean([part.get(day) for part in parts], frm, to, now)
+            if entry:
+                by_day[day][name] = entry
+                count += 1
+        print(f'  flows {name}: {count} days [{time.monotonic() - started:.0f}s]')
+    left = {}
+    for day in days:
+        for name in _rewrite(FLOW_FILES.format(day=day.isoformat()), waiting[day], 'corridors', by_day[day], now):
+            left.setdefault(name, []).append(day)
+    return len(days), left
+
+
+def rewrite_day_means(base, years=None, ask=_ask, sleep=time.sleep, commit=None, today=None):
+    """Put the generation and flow files of the archive in the shape of the
+    means of a day, a year at a time, from the most recent. Returns the exit
+    code: 0, or 1 when a year could not be had or published."""
+    work = (('generation', GENERATION_FILES, 'zones', rewrite_generation_year),
+            ('flows', FLOW_FILES, 'corridors', rewrite_flow_year))
+    waiting = {label: means_to_do(pattern, key, today) for label, pattern, key, _do in work}
+    every_year = {day.year for files in waiting.values() for day in files}
+    wanted = sorted(every_year & set(years or every_year), reverse=True)
+    for label, files in waiting.items():
+        print(f'{len(files)} {label} files not yet day means, in the years {sorted({d.year for d in files})}')
+    print(f'Rewriting {wanted}')
+    failed = []
+    for year in wanted:
+        started = time.monotonic()
+        print(f'\n{year}')
+        for label, _pattern, _key, do in work:
+            try:
+                written, left = do(base, year, waiting[label], ask, sleep)
+            except RewriteFailed as e:
+                print(f'  {label} of {year} NOT rewritten: {e}')
+                failed.append((year, label))
+                continue
+            if not written:
+                continue
+            print(f'  {label} of {year}: {written} files rewritten')
+            for name, days in sorted(left.items()):
+                print(f'    {name} left {len(days)} days (no data at ENTSO-E): {days[0]} to {days[-1]}')
+            if commit and commit(f'Put the {label} of {year} in the archive as the mean of each day '
+                                 f'({written} days)') is False:
+                print(f'  {label} of {year}: written here but NOT published')
+                failed.append((year, label))
+        print(f'{year} took {(time.monotonic() - started) / 60:.0f} min')
+    print(f'\nLeft alone: {failed or "nothing"}')
+    return 1 if failed else 0
+
+
 def main():
     if not fe.API_KEY:
         print('ERROR: ENTSOE_API_KEY environment variable is not set')
         sys.exit(1)
+
+    if '--rewrite-day-means' in sys.argv:
+        years = [int(arg) for arg in sys.argv[1:] if arg.isdigit()]
+        _run_git(['config', 'user.name', 'github-actions[bot]'])
+        _run_git(['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'])
+        sys.exit(rewrite_day_means(fe.ALT_URLS[0], years or None, commit=_commit_and_push))
 
     if '--rewrite-italy-generation' in sys.argv:
         years = [int(arg) for arg in sys.argv[1:] if arg.isdigit()]

@@ -1,6 +1,7 @@
 """Tests for the generation and the flows of backfill_archive.py, which fills
 the archive one past day at a time: it reads them with the code of the
-regular runs, given the end of the UTC day as the instant they are of.
+regular runs, given the end of the delivery day as the instant they are of,
+and writes the means of that day (see "The mean of a day" in fetch_entsoe.py).
 
 Run from the repository root:  python -m unittest discover -s tests -v
 
@@ -44,27 +45,32 @@ class APastDay(unittest.TestCase):
                 mock.patch.object(fe, 'MAX_WORKERS', fe.MAX_WORKERS), contextlib.redirect_stdout(io.StringIO()):
             return call('https://entsoe.test/api', DAY), asked
 
-    def generation(self, mw_at_23, psr='B04', out=False):
-        """A75 by the hour for the whole of 1 Sep and the first two hours of the 2nd."""
-        values = [1000.0] * 23 + [mw_at_23, 7777.0, 8888.0]
-        return series('2026-09-01 00:00:00', values, psr=psr, out=out)
+    # 1 Sep 2026 is a day of summer time: its delivery day runs from 22:00 UTC on 31 Aug to 22:00 UTC on 1 Sep.
 
-    def test_generation_is_the_last_value_of_the_utc_day(self):
+    def generation(self, values, psr='B04', out=False):
+        """A75 by the hour from 21:00 UTC on 31 Aug: an hour before the delivery day, its 24 hours, an hour after."""
+        return series('2026-08-31 21:00:00', [9999.0] + values + [8888.0], psr=psr, out=out)
+
+    def test_generation_is_the_mean_of_the_delivery_day(self):
+        gas = [1000.0 + 100 * hour for hour in range(24)]                 # mean 2150
+        solar = [0.0] * 8 + [1200.0] * 10 + [0.0] * 6                     # mean 500
         doc, asked = self.run_with(backfill_archive.fetch_gen_for_date,
-                                   {'PT': document(self.generation(4200.0), self.generation(900.0, 'B16'))})
+                                   {'PT': document(self.generation(gas), self.generation(solar, 'B16'))})
         self.assertEqual(list(doc), ['updated', 'date', 'source', 'zones'])
         self.assertEqual((doc['date'], doc['source']), ('2026-09-01', 'ENTSO-E Transparency Platform (backfilled)'))
         portugal = doc['zones']['PT']
-        # 23:00 UTC is the last interval of the day: not the 00:00 of the day after.
+        # The hours before and after the day (9999, 8888) do not count.
         self.assertEqual((portugal['mix'], portugal['total_mw'], portugal['renewable_pct']),
-                         ({'Fossil Gas': 4200.0, 'Solar': 900.0}, 5100.0, 17.6))
-        self.assertEqual(portugal['data_time'], '2026-09-01T23:00:00+00:00')
-        # The 24 hours before the end of the day, as the regular runs ask.
-        self.assertEqual({(p['periodStart'], p['periodEnd']) for p in asked}, {('202608312300', '202609020000')})
+                         ({'Fossil Gas': 2150.0, 'Solar': 500.0}, 2650.0, 18.9))
+        self.assertEqual((portugal['period'], portugal['intervals']), ('day_mean', 24))
+        self.assertEqual(portugal['data_time'], '2026-09-01T21:00:00+00:00')     # the last hour of the day
+        # From the start of the delivery day to the hour after its end.
+        self.assertEqual({(p['periodStart'], p['periodEnd']) for p in asked}, {('202608312200', '202609012300')})
 
     def test_consumption_is_not_generation(self):
         doc, _asked = self.run_with(backfill_archive.fetch_gen_for_date,
-                                    {'PT': document(self.generation(4200.0), self.generation(500.0, 'B10', out=True))})
+                                    {'PT': document(self.generation([4200.0] * 24),
+                                                    self.generation([500.0] * 24, 'B10', out=True))})
         self.assertEqual(doc['zones']['PT']['mix'], {'Fossil Gas': 4200.0})
 
     def test_italy_is_asked_for_by_the_country(self):
@@ -73,30 +79,32 @@ class APastDay(unittest.TestCase):
         self.assertIn('10YIT-GRTN-----B', domains)
         self.assertNotIn(fe.ZONES['IT'], domains)
 
-    def flow(self, mw_at_23):
-        """A11 by the hour for 1 Sep: the request ends at midnight, and so does the answer."""
-        return document(series('2026-09-01 00:00:00', [100.0] * 23 + [mw_at_23]), ns=FLOW_NS)
+    def flow(self, values):
+        """A11 by the hour over the delivery day of 1 Sep, with an hour more on each side."""
+        return document(series('2026-08-31 21:00:00', [5000.0] + values + [5000.0]), ns=FLOW_NS)
 
-    def test_flows_are_the_last_value_of_the_utc_day_with_the_days_points(self):
+    def test_flows_are_the_mean_of_the_delivery_day(self):
         doc, _asked = self.run_with(backfill_archive.fetch_flows_for_date,
-                                    {('PT', 'ES'): self.flow(1500.0), ('ES', 'PT'): self.flow(200.0)})
+                                    {('PT', 'ES'): self.flow([1000.0] * 12 + [2000.0] * 12),
+                                     ('ES', 'PT'): self.flow([200.0] * 24)})
         self.assertEqual(list(doc), ['updated', 'date', 'source', 'corridors', 'net'])
         corridor = doc['corridors']['PT→ES']
-        self.assertEqual((corridor['latest'], len(corridor['values']), corridor['data_time']),
-                         ({'time': '23:00', 'mw': 1500}, 24, '2026-09-01T23:00:00+00:00'))
-        self.assertEqual(corridor['values'][0], {'time': '00:00', 'mw': 100})
+        # The corridor keeps its shape: one point, at the start of the day, that stands for all of it.
+        self.assertEqual((corridor['latest'], corridor['values'], corridor['data_time']),
+                         ({'time': '00:00', 'mw': 1500}, [{'time': '00:00', 'mw': 1500}], '2026-09-01T21:00:00+00:00'))
+        self.assertEqual((corridor['period'], corridor['intervals']), ('day_mean', 24))
 
     def test_the_net_block_has_only_the_pairs_that_have_a_corridor(self):
         doc, _asked = self.run_with(backfill_archive.fetch_flows_for_date,
-                                    {('PT', 'ES'): self.flow(1500.0), ('ES', 'PT'): self.flow(200.0)})
+                                    {('PT', 'ES'): self.flow([1500.0] * 24), ('ES', 'PT'): self.flow([200.0] * 24)})
         self.assertEqual(list(doc['net']), ['ES-PT'])
-        self.assertEqual({k: doc['net']['ES-PT'][k] for k in ('from', 'to', 'net_mw')},
-                         {'from': 'PT', 'to': 'ES', 'net_mw': 1300})
+        self.assertEqual({k: doc['net']['ES-PT'][k] for k in ('from', 'to', 'net_mw', 'period', 'intervals')},
+                         {'from': 'PT', 'to': 'ES', 'net_mw': 1300, 'period': 'day_mean', 'intervals': 24})
 
     def test_norway_sweden_is_the_sum_of_its_four_links(self):
-        links = {link: self.flow(100.0 * (n + 1)) for n, link in enumerate(fe.FLOW_LINKS[('NO', 'SE')])}
+        links = {link: self.flow([100.0 * (n + 1)] * 24) for n, link in enumerate(fe.FLOW_LINKS[('NO', 'SE')])}
         doc, asked = self.run_with(backfill_archive.fetch_flows_for_date, links)
-        self.assertEqual(doc['corridors']['NO→SE']['latest'], {'time': '23:00', 'mw': 1000})
+        self.assertEqual(doc['corridors']['NO→SE']['latest'], {'time': '00:00', 'mw': 1000})
         self.assertIn((fe.LINK_ZONES['LT'], fe.LINK_ZONES['SE4']), {(p['out_Domain'], p['in_Domain']) for p in asked})
 
     def test_the_requests_go_out_slower_than_those_of_the_regular_runs(self):

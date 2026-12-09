@@ -13,8 +13,10 @@ flows.) This script fills the gap from Elexon's Insights Solution API
                      and wind that AGPT's transmission-metered view misses.
   - Price          : MID   (Market Index Data) - a half-hourly, volume-weighted
                      market index (N2EX), NOT the EPEX day-ahead auction used
-                     on the continent. Converted GBP -> EUR (ECB / Frankfurter)
-                     so GB is comparable on the EUR-based map and tables.
+                     on the continent. Converted GBP -> EUR by the ECB's
+                     reference rate (fx_rates.py, data/fx-rates.json), as the
+                     rest of the feed converts what is not in euros, so GB is
+                     comparable on the EUR-based map and tables.
 
 Design - this is an *augmenter*. It runs AFTER fetch_entsoe.py in the same
 workflow job, reads the feed files it produced, and injects only the 'GB'
@@ -54,8 +56,10 @@ import sys
 import urllib.request
 import urllib.parse
 from datetime import datetime, timezone, timedelta
+from decimal import Decimal
 
 import carry_over
+import fx_rates
 from carry_over import CARRIED_OVER, DATA_TIME, FETCHED_AT
 from feed_common import load_json, write_json
 
@@ -67,10 +71,6 @@ EP_MARKET_INDEX = ELEXON_BASE + '/balancing/pricing/market-index'
 
 # MID has two providers (N2EXMIDP, APXMIDP). The official GB "Market Price" is
 # the volume-weighted average of their prices - computed in fetch_gb_price().
-
-# --- FX: GBP -> EUR (ECB via Frankfurter, no key) ---------------------------
-FX_URL      = 'https://api.frankfurter.app/latest?from=GBP&to=EUR'
-FX_FALLBACK = 1.17  # only used if Frankfurter is unreachable (logged)
 
 GB_EIC = '10YGB----------A'
 
@@ -198,17 +198,21 @@ def _windsolar_latest(payload):
     return mix, {psr: start for psr, (start, pub, qty) in best.items()}
 
 
-def _fx_gbp_eur():
-    data = http_get_json(FX_URL)
-    try:
-        rate = float(data['rates']['EUR'])
-        if 0.8 <= rate <= 1.6:
-            print(f'  FX GBP->EUR = {rate}')
-            return rate
-    except Exception:
-        pass
-    print(f'  FX GBP->EUR unavailable - using fallback {FX_FALLBACK}')
-    return FX_FALLBACK
+def _pounds_a_euro(day):
+    """How many pounds one euro is on `day`, as a Decimal, by the ECB's
+    reference rate the repository keeps (data/fx-rates.json, see fx_rates.py),
+    or None when it has none. As for every other currency of the feed, a day
+    the ECB has not published (a weekend, or before about 16:00 CET) takes the
+    last rate published before it, and a run the ECB does not answer keeps
+    the rates the file already has. This script only reads the file: it is
+    brought up to date by fetch_balancing.py, later in the same run."""
+    found = fx_rates.load().rate('GBP', day)
+    if found is None:
+        print(f'  No exchange rate for the pound up to {day} in {fx_rates.PATH}')
+        return None
+    rate, rate_day = found
+    print(f'  {rate} pounds a euro (ECB, {rate_day})')
+    return rate
 
 
 def _window():
@@ -287,7 +291,9 @@ def fetch_gb_price():
         return None
     print(f'  MID: {len(recs)} records')
 
-    rate = _fx_gbp_eur()
+    rate = _pounds_a_euro(utcnow().date())
+    if rate is None:
+        return None                      # no price in euros: GB stays as fetch_entsoe.py left it
 
     # The official GB "Market Price" is the volume-weighted average of the MIDP
     # prices for each settlement period. Aggregate per hour, volume-weighting
@@ -313,7 +319,7 @@ def fetch_gb_price():
     for h in sorted(agg):
         psum, vsum, plist = agg[h]
         gbp = psum / vsum if vsum > 0 else sum(plist) / len(plist)
-        eur = round(gbp * rate, 2)
+        eur = round(float(Decimal(str(gbp)) / rate), 2)
         if PRICE_MIN_EUR <= eur <= PRICE_MAX_EUR:
             prices.append({'time': f'{h:02d}:00', 'hour': h, 'price': eur})
     if not prices:

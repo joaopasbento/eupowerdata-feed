@@ -370,10 +370,13 @@ class TheFile(Feed):
         self.entsoe(at('2026-11-16 23:05:00'), prices={'PT': 50}, generation={'PT': 4000})
         self.assertEqual(read(PRICES)['zones']['PT']['delivery_date'], '2026-11-17')
         self.assertIn('periodStart=202611162300&periodEnd=202611172300', self.asked['Prices'][0])
-        # The snapshot of the prices is filed under the delivery day it has;
-        # those of generation and flows go by the UTC day, as before.
+        # Every snapshot is filed under the delivery day it is in: the generation of the day in course under the
+        # 17th, and the means of the 16th, which has just ended, under the 16th.
         self.assertEqual(sorted(os.listdir('data/archive')),
-                         ['generation-mix-2026-11-16.json', 'spot-prices-2026-11-17.json'])
+                         ['generation-mix-2026-11-16.json', 'generation-mix-2026-11-17.json',
+                          'spot-prices-2026-11-17.json'])
+        self.assertEqual(read('data/archive/generation-mix-2026-11-16.json')['zones']['PT']['period'], 'day_mean')
+        self.assertNotIn('period', read('data/archive/generation-mix-2026-11-17.json')['zones']['PT'])
         self.assertEqual(read('data/archive/spot-prices-2026-11-17.json'), read(PRICES))
 
     def test_the_snapshot_of_a_day_is_not_touched_by_the_next_day(self):

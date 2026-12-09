@@ -927,13 +927,19 @@ def latest_generation(xml_str, now, all_series=None):
     }
 
 
-def read_generation(xml_str, now):
+def read_generation(xml_str, now, mean_of=None):
     """latest_generation() and, under 'wind_solar', the series the answer has
     for solar and wind, for wind_solar_actual.py to keep (the forecast error
     is worked out from them: see fetch_forecast.py). They are not published
-    in generation-mix.json, and failing to read them changes nothing else."""
+    in generation-mix.json, and failing to read them changes nothing else.
+    With `mean_of` (a delivery day), its means are under 'means' (see "The
+    mean of a day"), when the answer has generation for it."""
     all_series = read_series(xml_str)
     got = latest_generation(xml_str, now, all_series)
+    if got and mean_of is not None:
+        means = generation_means(all_series, [mean_of]).get(mean_of)
+        if means:
+            got['means'] = means
     if got:
         try:
             import wind_solar_actual
@@ -943,7 +949,7 @@ def read_generation(xml_str, now):
     return got
 
 
-def latest_flow(xml_str, now):
+def latest_flow(xml_str, now, mean_of=None):
     """What an A11 answer has for one corridor:
 
         {'latest': {time, mw}, 'values': [{time, mw}], 'data_time': ISO time}
@@ -958,12 +964,14 @@ def latest_flow(xml_str, now):
     midnight is given as the 00:00 point, which is what a request starting at
     midnight gets. `latest` is the last of `values` or, when the day has none
     yet, the last point of the day before. `data_time` is the start of the
-    last interval the answer has a value for."""
+    last interval the answer has a value for. With `mean_of` (a delivery
+    day), its intervals are under 'day' (flow_intervals()), for its mean."""
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     points = {}          # time -> MW, as published
     intervals = {}       # time -> MW of every interval, the points left out put back
     covered = None
-    for series in read_series(xml_str):
+    all_series = read_series(xml_str)
+    for series in all_series:
         for period in series['periods']:
             start, step = period['start'], period['step']
             for position, value in period['points']:
@@ -982,12 +990,15 @@ def latest_flow(xml_str, now):
         return {'time': at.strftime('%H:%M'), 'mw': round(points[at])}
 
     values = [point(at) for at in sorted(points) if at >= day]
-    return {
+    found = {
         'latest': values[-1] if values else point(max(points)),
         'values': values,
         DATA_TIME: covered.isoformat(),
         'intervals': intervals,           # for sum_flows(); not published
     }
+    if mean_of is not None:
+        found['day'] = flow_intervals(all_series, [mean_of]).get(mean_of)     # not published
+    return found
 
 
 def sum_flows(parts, now):
@@ -1034,6 +1045,252 @@ def _data_of(parsed, now):
         text += '; consumption, not in the mix: ' + ', '.join(
             f'{name} {mw:.0f} MW ({carry_over.parse_time(at):%d %b %H:%M})' for name, at, mw in parsed['consumption'])
     return text
+
+
+# --- The mean of a day, for the archive ---
+#
+# The file of the archive of a past day (data/archive/generation-mix-*.json,
+# cross-border-flows-*.json) used to have the last instant of that day: the
+# mix of about 23:00 UTC, with almost no solar, and the flows of that hour.
+# It now has the mean of the delivery day (the day on the market's clock,
+# Brussels time): for each zone the mean in MW of each technology over every
+# interval of the day, and for each corridor the mean of its flow.
+#
+#   - The mean of a technology is over the intervals it has in the day; an
+#     interval in which the zone's generation adds up to zero is left out (a
+#     country that publishes its newest interval at zero and fills it in
+#     later, as in latest_generation()). total_mw and renewable_pct are worked
+#     out from the means. Consumption (pumped storage) is not generation.
+#   - Intervals of different lengths are weighted by their length: an hour of
+#     a technology published by the hour counts as its four quarter-hours.
+#   - A day with intervals missing counts the ones there are. `intervals`
+#     says how many entered, in the zone's or the corridor's own resolution
+#     (96 for a whole day of quarter-hours, 24 for one of hours, 92 or 100
+#     and 23 or 25 on the days the clock changes); `period` is "day_mean".
+#   - A corridor keeps its shape: `latest` and the one point of `values` are
+#     the mean, at 00:00, the start of the day it stands for. A corridor of
+#     several links is the sum of them in the intervals they all have. The
+#     `net` block is worked out from the corridors, as in the live file.
+#
+# The regular runs work the mean out from the answers they get anyway: in the
+# first MEAN_HOURS of a delivery day the generation and the flows are asked
+# from the start of the day before (asked_window()), and each run writes the
+# day before's means into its file, a zone or a corridor keeping the mean it
+# has when the new one has fewer intervals. The file of the day in course is
+# the last instant, as before, under the delivery day it is in.
+
+MEAN_HOURS = 3                 # hours after a delivery day ends in which the runs work out its mean
+DAY_MEAN = 'day_mean'
+
+
+def mean_day(now):
+    """The delivery day whose mean a run at `now` works out (the one that
+    ended less than MEAN_HOURS before), or None."""
+    today = carry_over.delivery_day(now)
+    if now - carry_over.day_bounds(today)[0] < timedelta(hours=MEAN_HOURS):
+        return today - timedelta(days=1)
+    return None
+
+
+def asked_window(now):
+    """(periodStart, periodEnd) of the generation and the flows asked for at
+    `now`: the last 24 hours (last_day()) or, in the first MEAN_HOURS of a
+    delivery day, from the start of the day before, for its mean."""
+    start, end = last_day(now)
+    day = mean_day(now)
+    if day is not None:
+        start = min(start, carry_over.day_bounds(day)[0].strftime('%Y%m%d%H%M'))
+    return start, end
+
+
+def _intervals_of(all_series, key):
+    """{key(series): [(start, length, value)]} of every interval of some series
+    (as read_series() gives them), the points curveType A03 leaves out put
+    back. A series whose key is None is left out."""
+    found = {}
+    for series in all_series:
+        name = key(series)
+        if name is None:
+            continue
+        kept = found.setdefault(name, [])
+        for period in series['periods']:
+            kept.extend((at, period['step'], value) for at, value in _every_interval(period))
+    return found
+
+
+def _slots(intervals, step, add):
+    """{start of a slot of length `step`: (value, length of the interval it
+    comes from)}. An interval longer than `step` gives its value to each of
+    its slots; where a shorter interval has the slot too, the shorter one is
+    taken. Intervals of the same length and start are added up with `add`
+    (series of one technology, as latest_generation() adds them), else the
+    last one is taken (as latest_flow() does)."""
+    by_length = {}
+    for start, length, value in intervals:
+        kept = by_length.setdefault(length, {})
+        kept[start] = kept.get(start, 0) + value if add else value
+    slots = {}
+    for length in sorted(by_length, reverse=True):
+        count = length // step if length % step == timedelta(0) else 1
+        for start, value in by_length[length].items():
+            for k in range(count):
+                slots[start + step * k] = (value, length)
+    return slots
+
+
+def _count(moments, lengths, step):
+    """How many intervals some slots are, in their own resolution."""
+    return round(sum(step / lengths[at] for at in moments))
+
+
+def generation_means(all_series, days):
+    """{delivery day: {'mix': {technology: MW}, 'intervals': n, 'data_time'}}
+    of an A75 answer, for the days of `days` it has generation for: the mean
+    of each technology over the intervals of the day (see above). data_time
+    is the start of the last interval that entered."""
+    by_code = _intervals_of(all_series, lambda s: s['psr'] if s['psr'] and not s['out'] else None)
+    by_code = {code: intervals for code, intervals in by_code.items() if intervals}
+    if not by_code:
+        return {}
+    step = min(length for intervals in by_code.values() for _at, length, _value in intervals)
+    slots = {code: _slots(intervals, step, add=True) for code, intervals in by_code.items()}
+    wanted = set(days)
+    moments = {}
+    for at in set().union(*slots.values()):
+        day = carry_over.delivery_day(at)
+        if day in wanted:
+            moments.setdefault(day, []).append(at)
+    found = {}
+    for day, day_moments in moments.items():
+        valid = [at for at in day_moments
+                 if sum(slots[code][at][0] for code in slots if at in slots[code]) > 0]
+        if not valid:
+            continue
+        lengths = {at: min(slots[code][at][1] for code in slots if at in slots[code]) for at in valid}
+        mix = {}
+        for code, kept in slots.items():
+            values = [kept[at][0] for at in valid if at in kept]
+            if values:
+                name = PSR_MAP.get(code, 'Other')
+                mix[name] = mix.get(name, 0) + sum(values) / len(values)
+        found[day] = {
+            'mix': {name: round(mw, 1) for name, mw in mix.items()},
+            'intervals': _count(valid, lengths, step),
+            DATA_TIME: max(valid).isoformat(),
+        }
+    return found
+
+
+def mean_entry(means, fetched_at=None):
+    """A zone of a day-mean file of the archive, from generation_means() (or
+    from several zones of a country, put together by mean_of_zones())."""
+    entry = generation_entry({'mix': means['mix'], DATA_TIME: means[DATA_TIME]})
+    entry['total_mw'] = round(entry['total_mw'], 1)
+    entry['period'] = DAY_MEAN
+    entry['intervals'] = means['intervals']
+    if fetched_at:
+        entry[FETCHED_AT] = fetched_at
+    return entry
+
+
+def mean_of_zones(parts):
+    """The means of a country made of several zones (CONSOLIDATE): the mix
+    added up, the fewest intervals of them and the oldest data_time."""
+    mix = {}
+    for part in parts:
+        for name, mw in part['mix'].items():
+            mix[name] = round(mix.get(name, 0) + mw, 1)
+    return {'mix': mix, 'intervals': min(part['intervals'] for part in parts),
+            DATA_TIME: carry_over.oldest(part[DATA_TIME] for part in parts)}
+
+
+def zone_means(found, day, fetched_at=None):
+    """{zone: entry} of a day-mean file, in the feed's order, from {code: {day:
+    means}} as generation_means() gives them for each code asked for, with the
+    zones of CONSOLIDATE put together as in fetch_generation()."""
+    of_day = {code: by_day[day] for code, by_day in found.items() if by_day and day in by_day}
+    zones = {}
+    for country, codes in CONSOLIDATE.items():
+        if all(code in of_day for code in codes):
+            zones[country] = mean_entry(mean_of_zones([of_day[code] for code in codes]), fetched_at)
+    for code, means in of_day.items():
+        if code not in SUBZONES:
+            zones[code] = mean_entry(means, fetched_at)
+    return {name: zones[name] for name in GEN_ORDER + sorted(set(zones) - set(GEN_ORDER)) if name in zones}
+
+
+def flow_intervals(all_series, days):
+    """{delivery day: [(start, length, MW)]} of an A11 answer, for the days of `days`."""
+    wanted = set(days)
+    found = {}
+    for interval in _intervals_of(all_series, lambda s: 'flow').get('flow', []):
+        day = carry_over.delivery_day(interval[0])
+        if day in wanted:
+            found.setdefault(day, []).append(interval)
+    return found
+
+
+def corridor_mean(parts, frm, to, fetched_at=None):
+    """A corridor of a day-mean file from the intervals of a day of each of its
+    links (flow_intervals()): the mean of their sum over the intervals they
+    all have, or None when they have none in common."""
+    if not parts or not all(parts):
+        return None
+    step = min(length for part in parts for _at, length, _mw in part)
+    slots = [_slots(part, step, add=False) for part in parts]
+    shared = set.intersection(*(set(kept) for kept in slots))
+    if not shared:
+        return None
+    lengths = {at: min(kept[at][1] for kept in slots) for at in shared}
+    mean = round(sum(sum(kept[at][0] for kept in slots) for at in shared) / len(shared))
+    point = {'time': '00:00', 'mw': mean}
+    entry = {'from': frm, 'to': to, 'latest': point, 'values': [dict(point)],
+             DATA_TIME: max(shared).isoformat(), 'period': DAY_MEAN, 'intervals': _count(shared, lengths, step)}
+    if fetched_at:
+        entry[FETCHED_AT] = fetched_at
+    return entry
+
+
+def net_of_means(corridors):
+    """The `net` block of a day-mean file (net_flows()), a pair marked as a
+    day mean when both its corridors in the file are, with the fewer intervals."""
+    net = net_flows(corridors)
+    for pair, entry in net.items():
+        frm, to = pair.split('-')
+        both = [c for c in (corridors.get(f'{frm}→{to}'), corridors.get(f'{to}→{frm}')) if c]
+        if both and all(c.get('period') == DAY_MEAN for c in both):
+            entry['period'] = DAY_MEAN
+            entry['intervals'] = min(c['intervals'] for c in both)
+    return net
+
+
+def archive_day_means(dataset, day, means, now):
+    """Write the means of a past day (zones or corridors, from this run) into
+    its file of the archive. A zone or corridor keeps the mean the file has
+    when that one has at least as many intervals; one with no mean in this run
+    stays as the file has it. Returns how many entries changed."""
+    key = 'zones' if dataset == 'generation-mix' else 'corridors'
+    order = GEN_ORDER if key == 'zones' else FLOW_ORDER
+    path = f'data/archive/{dataset}-{day.isoformat()}.json'
+    doc = load_json(path) or {'source': 'ENTSO-E Transparency Platform', key: {}}
+    before = doc.get(key) or {}
+    entries, changed = dict(before), 0
+    for name, entry in means.items():
+        old = before.get(name) or {}
+        if old.get('period') == DAY_MEAN and old.get('intervals', 0) >= entry['intervals']:
+            continue
+        entries[name] = entry
+        changed += 1
+    if not changed:
+        return 0
+    doc[key] = {name: entries[name] for name in order + [n for n in entries if n not in order] if name in entries}
+    if key == 'corridors':
+        doc['net'] = net_of_means(doc[key])
+    doc['updated'] = now
+    os.makedirs('data/archive', exist_ok=True)
+    write_json(path, doc, separators=(',', ':'))
+    print(f'Archived the means of {day} to {path} ({changed} {key})')
+    return changed
 
 
 # --- The prices of the day ---
@@ -1396,11 +1653,16 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
 
     `now` is the instant the mix is of: the time of the run or, for
     backfill_archive.py, the end of a past day. The 24 hours before it are
-    asked for and each technology has its last value up to it."""
+    asked for and each technology has its last value up to it.
+
+    In the first hours of a delivery day (mean_day()) the answers go back to
+    the start of the day before, and `day_mean` has that day's means, {'day',
+    'zones'}, for the archive: the caller takes it out before publishing."""
     if deadline is None:
         deadline = time.monotonic() + TOTAL_BUDGET_S
     now = now or utcnow()
-    start, end = last_day(now)
+    start, end = asked_window(now)
+    mean_of = mean_day(now)
 
     gen = {
         'updated': now.isoformat(),
@@ -1421,7 +1683,7 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
             'periodEnd': end,
         })
         jobs.append((code, code, f'{base}?{params}'))
-    fetched = fetch_all('Generation', jobs, lambda text: read_generation(text, now),
+    fetched = fetch_all('Generation', jobs, lambda text: read_generation(text, now, mean_of),
                         lambda got: (f"{len(got['mix'])} types, {sum(got['mix'].values()):.0f} MW, "
                                      f"{_data_of(got, now)}"), deadline)
     if wind_solar is not None:
@@ -1457,17 +1719,23 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
             gen['zones'].pop(zc, None)
         print(f'  Consolidated generation {"+".join(zone_codes)} → {country}')
 
+    if mean_of is not None:
+        found = {code: {mean_of: got['means']} for code, got in fetched.items() if got and got.get('means')}
+        gen['day_mean'] = {'day': mean_of, 'zones': zone_means(found, mean_of, utcnow().isoformat())}
     return gen
 
 
 def fetch_flows(base, deadline=None, now=None):
     """The flow of each corridor and the net flow of each pair. `now` is the
     instant they are of: the time of the run or, for backfill_archive.py, the
-    end of a past day."""
+    end of a past day. In the first hours of a delivery day `day_mean` has the
+    day before's means of the corridors, {'day', 'corridors'}, for the
+    archive (see fetch_generation())."""
     if deadline is None:
         deadline = time.monotonic() + TOTAL_BUDGET_S
     now = now or utcnow()
-    start, end = last_day(now)
+    start, end = asked_window(now)
+    mean_of = mean_day(now)
 
     flows = {
         'updated': now.isoformat(),
@@ -1493,7 +1761,7 @@ def fetch_flows(base, deadline=None, now=None):
             })
             name = f'{frm}→{to}' + ('' if link == (frm, to) else f' ({link[0]}→{link[1]})')
             jobs.append((((frm, to), link), name, f'{base}?{params}'))
-    fetched = fetch_all('Flow', jobs, lambda text: latest_flow(text, now),
+    fetched = fetch_all('Flow', jobs, lambda text: latest_flow(text, now, mean_of),
                         lambda got: (f"{got['latest']['mw']} MW, {len(got['values'])} points today, "
                                      f"{_data_of(got, now)}"), deadline)
 
@@ -1515,6 +1783,14 @@ def fetch_flows(base, deadline=None, now=None):
             }
 
     flows['net'] = net_flows(flows['corridors'])
+    if mean_of is not None:
+        fetched_at, means = utcnow().isoformat(), {}
+        for frm, to in FLOW_CORRIDORS:
+            parts = [fetched.get(((frm, to), link)) for link in flow_links(frm, to)]
+            entry = corridor_mean([(part or {}).get('day') for part in parts], frm, to, fetched_at)
+            if entry:
+                means[f'{frm}→{to}'] = entry
+        flows['day_mean'] = {'day': mean_of, 'corridors': means}
     return flows
 
 
@@ -1760,9 +2036,12 @@ def archive_snapshot(dataset, payload, day=None):
     generation, from which the frontend derives carbon intensity and renewable
     share) and on the Grid Monitor map (flows). Overwritten on every fetch.
 
-    The date is the UTC day or, with `day`, that day: the snapshot of the
-    prices is named after the delivery day it has, which between 23:00 and
-    midnight UTC (22:00 in summer) is already the next day.
+    The date is the UTC day or, with `day`, that day: every snapshot is
+    named after the delivery day it is in, which between 23:00 and midnight
+    UTC (22:00 in summer) is already the next day. The prices were the first;
+    the generation and the flows followed with the means of a day (see "The
+    mean of a day"), so that the last instant of a day in course is never
+    written over the means of the day before.
     """
     os.makedirs('data/archive', exist_ok=True)
     today_str = (day or utcnow()).strftime('%Y-%m-%d')
@@ -1899,8 +2178,8 @@ def publish(doc, key, path, order, dataset):
         snapshot = dict(doc, zones={n: e for n, e in entries.items() if n not in ELEXON_ZONES})
         if dataset == 'spot-prices':
             snapshot['zones'] = for_the_archive(snapshot['zones'])
-    # The prices are filed under the delivery day they are of.
-    archive_snapshot(dataset, snapshot, carry_over.delivery_day(doc['updated']) if dataset == 'spot-prices' else None)
+    # Filed under the delivery day they are of (the generation and the flows: the day in course).
+    archive_snapshot(dataset, snapshot, carry_over.delivery_day(doc['updated']))
     return len(fresh)
 
 
@@ -2038,16 +2317,22 @@ def main():
     print('\nFetching generation mix...')
     wind_solar = {}
     gen = fetch_generation(base, next_deadline(), wind_solar)
+    gen_means = gen.pop('day_mean', None)
     print(f"  → {len(gen['zones'])} zones\n")
     gen_count = publish(gen, 'zones', 'data/generation-mix.json', GEN_ORDER, 'generation-mix')
+    if gen_means and gen_means['zones']:
+        archive_day_means('generation-mix', gen_means['day'], gen_means['zones'], utcnow().isoformat())
     if gen_count > 0:
         refresh_archive_index()
     keep_wind_solar(wind_solar)
 
     print('\nFetching cross-border flows...')
     flows = fetch_flows(base, next_deadline())
+    flow_means = flows.pop('day_mean', None)
     print(f"  → {len(flows['corridors'])} corridors\n")
     flow_count = publish(flows, 'corridors', 'data/cross-border-flows.json', FLOW_ORDER, 'cross-border-flows')
+    if flow_means and flow_means['corridors']:
+        archive_day_means('cross-border-flows', flow_means['day'], flow_means['corridors'], utcnow().isoformat())
     # Also when a dataset came back empty: the cleanup and the index do not depend on it.
     refresh_archive_index()
 
