@@ -11,13 +11,26 @@ little of it, for the 32 countries of data/renewablenodes-capacity.json:
   - the installed capacity of each renewable source, which stands in for a
     country ENTSO-E publishes no capacity for (today only the United Kingdom).
 
+The site reads more of it:
+
+  - for the Insights page, the share of renewables and the share of clean
+    sources (renewables and nuclear, Ember's "Clean") of every year from 2015
+    to the last complete one, for each country and for the EU as a whole
+    (Ember's own row "EU", not a mean of the countries);
+  - for the Data Centers page (fetch_datacenters.py), the share of clean
+    sources and the emissions intensity of the generation (gCO2e/kWh, Ember's
+    "Total generation") of the last complete year.
+
 This script reads the file and keeps only that, in data/ember-yearly.json:
 
     {updated, license: "cc-by-4.0", source, url, file, edition,
      countries: {PT: {iso3, year,
                       share_of_generation_pct: {renewables, bioenergy, nuclear},
                       renewables_trend: {years: [7], share_of_generation_pct: [7]},
-                      capacity_gw: {year, solar, wind, hydro, bioenergy, other_renewables}}}}
+                      capacity_gw: {year, solar, wind, hydro, bioenergy, other_renewables},
+                      clean_share_of_generation_pct, emissions_intensity_gco2e_per_kwh,
+                      yearly_shares: {years: [2015..year], renewables_pct: [...], clean_pct: [...]}}},
+     eu: {area: "EU", year, yearly_shares: {...}} | null}
 
 `edition` is when Ember last changed the file (its Last-Modified). The values
 are Ember's, as they come: merge_capacity.py does the rounding.
@@ -30,6 +43,8 @@ shows by name; bioenergy and other renewables are in it when Ember has them
 for that year. An empty cell is no value, not zero, so a year one of the three
 is missing in is not used: a sum of what is left would pass for the whole. A
 country with no such year has no `capacity_gw`.
+In `yearly_shares` too, a year Ember has no share for is null; `eu` is null
+when the file has no row for the EU.
 
 The file is only downloaded when Ember has changed it since the edition kept
 (If-Modified-Since); --force downloads it regardless. When it cannot be had,
@@ -53,6 +68,8 @@ PAGE = 'https://ember-energy.org/data/yearly-electricity-data/'
 SOURCE = 'Ember, Yearly Electricity Data'
 LICENSE = 'cc-by-4.0'
 TREND_YEARS = 7
+SERIES_FIRST_YEAR = 2015          # the first year of the series the Insights page shows
+EU_AREA = 'EU'                    # Ember's row for the European Union as a whole (it has no ISO code)
 
 # The 32 countries of data/renewablenodes-capacity.json, in its order, with
 # the code Ember knows each by (Kosovo has no ISO code: Ember uses XKX).
@@ -65,6 +82,7 @@ ISO3 = {
 
 CODE, YEAR, WHAT = 'ISO 3 code', 'Year', 'Electricity source'
 SHARE, CAPACITY = 'Share of generation (%)', 'Capacity (GW)'
+AREA, INTENSITY = 'Area', 'Emissions intensity (gCO2e/kWh)'
 # Ember's name of each row the feed reads -> the name it has in the file.
 SHARES = {'Renewables': 'renewables', 'Bioenergy': 'bioenergy', 'Nuclear': 'nuclear'}
 # The renewable sources, as fetch_capacity.py counts them for ENTSO-E: solar,
@@ -137,6 +155,55 @@ def _country(iso3, shares, capacities, before_year):
     return entry
 
 
+def read_more(text, before_year, iso3=None):
+    """What the site reads besides read(): ({code: the fields added to the
+    country's entry}, the EU's entry or None), with the same last complete
+    year as read(). A country read() leaves out is not here either."""
+    iso3 = ISO3 if iso3 is None else iso3
+    codes = {theirs: ours for ours, theirs in iso3.items()}
+    found = {code: {} for code in list(iso3) + [EU_AREA]}      # code -> year -> name -> value
+    for row in csv.DictReader(io.StringIO(text)):
+        code = codes.get(row.get(CODE))
+        if code is None and not row.get(CODE) and row.get(AREA) == EU_AREA:
+            code = EU_AREA
+        if code is None:
+            continue
+        try:
+            year = int(row[YEAR])
+        except (TypeError, ValueError):
+            continue
+        name, column = {'Renewables': ('renewables', SHARE), 'Clean': ('clean', SHARE),
+                        'Total generation': ('intensity', INTENSITY)}.get(row.get(WHAT), (None, None))
+        value = _number(row.get(column)) if name else None
+        if value is not None:
+            found[code].setdefault(year, {})[name] = value
+    more = {}
+    for code in iso3:
+        last = _last_complete(found[code], before_year)
+        if last is not None:
+            more[code] = {
+                'clean_share_of_generation_pct': found[code][last].get('clean'),
+                'emissions_intensity_gco2e_per_kwh': found[code][last].get('intensity'),
+                'yearly_shares': _series(found[code], last),
+            }
+    last = _last_complete(found[EU_AREA], before_year)
+    eu = None if last is None else {'area': EU_AREA, 'year': last, 'yearly_shares': _series(found[EU_AREA], last)}
+    return more, eu
+
+
+def _last_complete(values, before_year):
+    """The last year before `before_year` with a share of renewables, as read() takes it, or None."""
+    complete = [year for year, kept in values.items() if year < before_year and 'renewables' in kept]
+    return max(complete) if complete else None
+
+
+def _series(values, last):
+    years = list(range(SERIES_FIRST_YEAR, last + 1))
+    return {'years': years,
+            'renewables_pct': [values.get(year, {}).get('renewables') for year in years],
+            'clean_pct': [values.get(year, {}).get('clean') for year in years]}
+
+
 def edition_of(response):
     """When Ember last changed the file, from the answer's Last-Modified, or None."""
     try:
@@ -148,6 +215,11 @@ def edition_of(response):
 
 def build(text, edition, updated=None):
     """The file to write, from Ember's CSV and the time of its edition."""
+    before_year = edition.astimezone(timezone.utc).year
+    countries = read(text, before_year)
+    more, eu = read_more(text, before_year)
+    for code, entry in countries.items():
+        entry.update(more.get(code, {}))
     return {
         'updated': updated or now_iso(),
         'license': LICENSE,
@@ -155,7 +227,8 @@ def build(text, edition, updated=None):
         'url': PAGE,
         'file': URL,
         'edition': iso(edition),
-        'countries': read(text, edition.astimezone(timezone.utc).year),
+        'countries': countries,
+        'eu': eu,
     }
 
 

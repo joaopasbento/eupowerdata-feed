@@ -89,9 +89,54 @@ class WhatIsKept(unittest.TestCase):
         edition = datetime(2026, 11, 17, 18, 34, 40, tzinfo=timezone.utc)
         doc = fe.build(excerpt(), edition, updated='2026-11-18T21:00:00+00:00')
         self.assertEqual([key for key in doc if key != 'countries'],
-                         ['updated', 'license', 'source', 'url', 'file', 'edition'])
+                         ['updated', 'license', 'source', 'url', 'file', 'edition', 'eu'])
         self.assertEqual((doc['license'], doc['edition']), ('cc-by-4.0', '2026-11-17T18:34:40+00:00'))
         self.assertEqual(doc['file'], fe.URL)
+
+
+class WhatTheSiteReads(unittest.TestCase):
+    """The series of the Insights page and the figures of the Data Centers page (read_more). The numbers
+    were taken from the excerpt by hand (grep): it starts in 2017, so 2015 and 2016 are null."""
+
+    def setUp(self):
+        self.more, self.eu = fe.read_more(excerpt(), 2026, SEVEN)
+
+    def test_clean_share_and_intensity_of_the_last_complete_year(self):
+        self.assertEqual((self.more['PT']['clean_share_of_generation_pct'],
+                          self.more['PT']['emissions_intensity_gco2e_per_kwh']), (80.882, 127.8))
+        self.assertEqual((self.more['FR']['clean_share_of_generation_pct'],
+                          self.more['FR']['emissions_intensity_gco2e_per_kwh']), (94.893, 41.224))
+
+    def test_the_series_from_2015_to_the_last_complete_year(self):
+        series = self.more['FR']['yearly_shares']
+        self.assertEqual(series['years'], list(range(2015, 2026)))
+        self.assertEqual(series['renewables_pct'][:2], [None, None])
+        self.assertEqual((series['renewables_pct'][-1], series['clean_pct'][-1]), (26.636, 94.893))
+        self.assertEqual(series['clean_pct'][2], 88.219)
+        self.assertEqual(len(series['renewables_pct']), len(series['clean_pct']))
+
+    def test_the_series_ends_where_read_ends(self):
+        more, _ = fe.read_more(excerpt(), 2025, SEVEN)
+        self.assertEqual(more['MK']['yearly_shares']['years'][-1], 2024)
+
+    def test_the_eu_as_a_whole(self):
+        self.assertEqual((self.eu['area'], self.eu['year']), ('EU', 2025))
+        series = self.eu['yearly_shares']
+        self.assertEqual(series['years'], list(range(2015, 2026)))
+        self.assertEqual(series['renewables_pct'][-2:], [47.986, 47.656])
+        self.assertEqual(series['clean_pct'][-2:], [71.42, 70.943])
+        self.assertEqual(series['renewables_pct'][:9], [None] * 9)
+
+    def test_no_eu_row_is_no_eu(self):
+        text = '\n'.join(line for line in excerpt().splitlines() if not line.startswith('EU,'))
+        self.assertIsNone(fe.read_more(text, 2026, SEVEN)[1])
+
+    def test_the_file_written_has_them_beside_what_the_merge_reads(self):
+        doc = fe.build(excerpt(), datetime(2026, 11, 17, tzinfo=timezone.utc))
+        pt = doc['countries']['PT']
+        self.assertEqual(pt['share_of_generation_pct']['renewables'], 80.882)
+        self.assertEqual(pt['clean_share_of_generation_pct'], 80.882)
+        self.assertEqual(doc['eu']['year'], 2025)
 
 
 class TheKeptFixture(unittest.TestCase):

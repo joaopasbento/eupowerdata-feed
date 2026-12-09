@@ -1,7 +1,11 @@
 """
 EU Power Data — Data Center fetcher
 Queries OpenStreetMap Overpass API for European data centers.
-Embeds Ember Climate 2025 annual energy averages per country.
+Adds, for 21 European countries, the energy figures of the Data Centers page
+(country_figures below): the clean share and the carbon intensity of the last
+complete year from Ember (data/ember-yearly.json), the mean day-ahead price of
+the last complete year from the feed's own daily prices (data/archive), and
+the grid connection wait, the one figure kept by hand.
 Outputs data/datacenters.json consumed by eupowerdata.com
 
 Run standalone:
@@ -18,36 +22,131 @@ import sys
 import time
 import urllib.request
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-# ─── Ember Climate 2025 annual averages (source: Ember European Electricity Review 2025)
-# price_eur_mwh: annual day-ahead average in EUR/MWh
-# carbon_gco2:   carbon intensity in gCO2eq/kWh
-# clean_pct:     share of clean (renewables + nuclear) electricity generation
-# grid_wait_yr:  typical grid connection waiting time for large consumers (Ember/TSO reports)
-EMBER_ANNUAL = {
-    'AT': {'price_eur_mwh': 83,  'carbon_gco2': 88,  'clean_pct': 77, 'grid_wait_yr': 3},
-    'BE': {'price_eur_mwh': 93,  'carbon_gco2': 145, 'clean_pct': 62, 'grid_wait_yr': 4},
-    'BG': {'price_eur_mwh': 108, 'carbon_gco2': 385, 'clean_pct': 42, 'grid_wait_yr': 4},
-    'CH': {'price_eur_mwh': 76,  'carbon_gco2': 25,  'clean_pct': 92, 'grid_wait_yr': 3},
-    'CZ': {'price_eur_mwh': 98,  'carbon_gco2': 390, 'clean_pct': 43, 'grid_wait_yr': 5},
-    'DE': {'price_eur_mwh': 92,  'carbon_gco2': 295, 'clean_pct': 68, 'grid_wait_yr': 7},
-    'DK': {'price_eur_mwh': 78,  'carbon_gco2': 115, 'clean_pct': 77, 'grid_wait_yr': 3},
-    'ES': {'price_eur_mwh': 72,  'carbon_gco2': 145, 'clean_pct': 63, 'grid_wait_yr': 3},
-    'FI': {'price_eur_mwh': 43,  'carbon_gco2': 55,  'clean_pct': 88, 'grid_wait_yr': 3},
-    'FR': {'price_eur_mwh': 68,  'carbon_gco2': 35,  'clean_pct': 93, 'grid_wait_yr': 5},
-    'GB': {'price_eur_mwh': 102, 'carbon_gco2': 185, 'clean_pct': 59, 'grid_wait_yr': 5},
-    'GR': {'price_eur_mwh': 108, 'carbon_gco2': 340, 'clean_pct': 47, 'grid_wait_yr': 4},
-    'HU': {'price_eur_mwh': 83,  'carbon_gco2': 170, 'clean_pct': 65, 'grid_wait_yr': 4},
-    'IE': {'price_eur_mwh': 112, 'carbon_gco2': 280, 'clean_pct': 43, 'grid_wait_yr': 5},
-    'IT': {'price_eur_mwh': 105, 'carbon_gco2': 230, 'clean_pct': 53, 'grid_wait_yr': 4},
-    'NL': {'price_eur_mwh': 88,  'carbon_gco2': 280, 'clean_pct': 52, 'grid_wait_yr': 6},
-    'NO': {'price_eur_mwh': 27,  'carbon_gco2': 15,  'clean_pct': 98, 'grid_wait_yr': 2},
-    'PL': {'price_eur_mwh': 122, 'carbon_gco2': 620, 'clean_pct': 25, 'grid_wait_yr': 5},
-    'PT': {'price_eur_mwh': 78,  'carbon_gco2': 45,  'clean_pct': 82, 'grid_wait_yr': 2},
-    'RO': {'price_eur_mwh': 92,  'carbon_gco2': 260, 'clean_pct': 53, 'grid_wait_yr': 4},
-    'SE': {'price_eur_mwh': 32,  'carbon_gco2': 10,  'clean_pct': 97, 'grid_wait_yr': 2},
+# ─── The energy figures of each country (`ember_annual` in data/datacenters.json)
+#
+# price_eur_mwh: mean day-ahead price of the last complete year, EUR/MWh: the
+#                mean of the daily means of the country's price in the feed's
+#                archive (data/archive/spot-prices-YYYY-MM-DD.json, ENTSO-E),
+#                the price the site shows for the country (ZONE_OF below).
+# carbon_gco2:   emissions intensity of the generation of Ember's last
+#                complete year, gCO2e/kWh (data/ember-yearly.json).
+# clean_pct:     share of clean sources (renewables and nuclear) in that
+#                year's generation, % (data/ember-yearly.json).
+# grid_wait_yr:  typical grid connection wait for large consumers, years,
+#                kept by hand (GRID_WAIT_YR).
+#
+# Each is rounded to a whole number, as the site has always had them, and
+# `sources` gives, for each, its year and its source. A figure the feed
+# cannot work out keeps the one of the previous data/datacenters.json, with
+# the year and source it had there: today only the price of the United
+# Kingdom, which ENTSO-E does not publish (its first value is the one of
+# Ember's European Electricity Review 2025, written by hand until 9 Dec 2026).
+
+# Grid connection wait for large consumers, in years (Ember and TSO reports).
+GRID_WAIT_YR = {
+    'AT': 3, 'BE': 4, 'BG': 4, 'CH': 3, 'CZ': 5, 'DE': 7, 'DK': 3, 'ES': 3, 'FI': 3, 'FR': 5, 'GB': 5,
+    'GR': 4, 'HU': 4, 'IE': 5, 'IT': 4, 'NL': 6, 'NO': 2, 'PL': 5, 'PT': 2, 'RO': 4, 'SE': 2,
 }
+GRID_WAIT_SOURCE = 'Ember and TSO reports, by hand'
+FIGURE_COUNTRIES = list(GRID_WAIT_YR)
+EMBER_PATH = 'data/ember-yearly.json'
+EMBER_SOURCE = 'Ember, Yearly Electricity Data (CC BY 4.0)'
+ARCHIVE_DIR = 'data/archive'
+PRICE_SOURCE = 'ENTSO-E Transparency Platform, day-ahead prices of {zone}: mean of the daily means'
+# The price the feed publishes for a country with more than one bidding zone,
+# or one that is not the country's own code (fetch_entsoe.py: ZONES, CONSOLIDATE).
+ZONE_OF = {'DE': 'DE-LU', 'IT': 'IT-North', 'DK': 'DK1 and DK2 (hourly mean)', 'NO': 'NO1 and NO2 (hourly mean)',
+           'SE': 'SE1 and SE3 (hourly mean)'}
+MIN_PRICE_DAYS = 360        # days of the year the archive must have for a country's mean
+OLD_SOURCE = "Ember, European Electricity Review 2025, by hand"   # what the figures kept before 9 Dec 2026 came from
+
+
+def ember_figures(path=EMBER_PATH):
+    """{code: {carbon_gco2, clean_pct: (value, year)}} from data/ember-yearly.json; {} when it cannot be read."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            countries = json.load(f).get('countries') or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    figures = {}
+    for code in FIGURE_COUNTRIES:
+        entry = countries.get(code) or {}
+        year = entry.get('year')
+        for name, key in (('carbon_gco2', 'emissions_intensity_gco2e_per_kwh'),
+                          ('clean_pct', 'clean_share_of_generation_pct')):
+            if isinstance(entry.get(key), (int, float)) and year:
+                figures.setdefault(code, {})[name] = (entry[key], year)
+    return figures
+
+
+def yearly_prices(year, archive_dir=ARCHIVE_DIR):
+    """{code: (mean, days)} of the countries of FIGURE_COUNTRIES, from the daily means of `year` in the
+    archive. A day counts for a country only when its file has the country's own price of that day (not
+    one carried over from an earlier day)."""
+    sums = {}
+    day = datetime(year, 1, 1)
+    while day.year == year:
+        path = os.path.join(archive_dir, f'spot-prices-{day:%Y-%m-%d}.json')
+        try:
+            with open(path, encoding='utf-8') as f:
+                zones = json.load(f).get('zones') or {}
+        except (OSError, ValueError, AttributeError):
+            zones = {}
+        for code in FIGURE_COUNTRIES:
+            entry = zones.get(code) or {}
+            if isinstance(entry.get('avg'), (int, float)) and not entry.get('carried_over') \
+                    and entry.get('delivery_date', f'{day:%Y-%m-%d}') == f'{day:%Y-%m-%d}':
+                total, days = sums.get(code, (0.0, 0))
+                sums[code] = (total + entry['avg'], days + 1)
+        day += timedelta(days=1)
+    return {code: (total / days, days) for code, (total, days) in sums.items()}
+
+
+def country_figures(counts, previous=None, now=None, ember_path=EMBER_PATH, archive_dir=ARCHIVE_DIR):
+    """`ember_annual` of data/datacenters.json: {code: {price_eur_mwh, carbon_gco2, clean_pct, grid_wait_yr,
+    dc_count, sources}}, from Ember, the archive and GRID_WAIT_YR, with what cannot be worked out kept
+    from `previous` (the `ember_annual` of the file kept)."""
+    previous = previous or {}
+    price_year = (now or datetime.now(timezone.utc)).year - 1
+    prices = yearly_prices(price_year, archive_dir)
+    ember = ember_figures(ember_path)
+    figures = {}
+    for code in FIGURE_COUNTRIES:
+        before = previous.get(code) or {}
+        found = dict(ember.get(code, {}))
+        mean, days = prices.get(code, (None, 0))
+        if days >= MIN_PRICE_DAYS:
+            found['price_eur_mwh'] = (mean, price_year)
+        entry, sources = {}, {}
+        for name in ('price_eur_mwh', 'carbon_gco2', 'clean_pct'):
+            if name in found:
+                value, year = found[name]
+                entry[name] = round(value)
+                sources[name] = {'year': year, 'source': EMBER_SOURCE if name != 'price_eur_mwh'
+                                 else PRICE_SOURCE.format(zone=ZONE_OF.get(code, code))}
+            elif before.get(name) is not None:
+                entry[name] = before[name]
+                sources[name] = (before.get('sources') or {}).get(name) or {'year': None, 'source': OLD_SOURCE}
+            else:
+                entry[name] = None
+                sources[name] = {'year': None, 'source': None}
+        entry['grid_wait_yr'] = GRID_WAIT_YR[code]
+        sources['grid_wait_yr'] = {'year': None, 'source': GRID_WAIT_SOURCE}
+        entry['dc_count'] = counts.get(code, 0)
+        entry['sources'] = sources
+        figures[code] = entry
+    return figures
+
+
+def previous_figures(path='data/datacenters.json'):
+    """The `ember_annual` of the file kept, or {}."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f).get('ember_annual') or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 # ─── Country acceptance.
 #
@@ -484,7 +583,7 @@ def exit_code(fetched, path='data/datacenters.json', now=None):
 
 
 def fetch_datacenters(fetch=fetch_overpass):
-    """Main entry point: fetch OSM data, combine with Ember averages, save JSON."""
+    """Main entry point: fetch OSM data, add the energy figures of each country, save JSON."""
     os.makedirs('data', exist_ok=True)
 
     elements = fetch()
@@ -506,17 +605,12 @@ def fetch_datacenters(fetch=fetch_overpass):
         c = dc['country']
         country_counts[c] = country_counts.get(c, 0) + 1
 
-    # Add count to ember_annual entries
-    ember_with_counts = {}
-    for code, stats in EMBER_ANNUAL.items():
-        ember_with_counts[code] = {
-            **stats,
-            'dc_count': country_counts.get(code, 0),
-        }
+    # The energy figures of each country, with its count of data centres
+    ember_with_counts = country_figures(country_counts, previous_figures())
 
     result = {
         'updated': datetime.now(timezone.utc).isoformat(),
-        'source': 'OpenStreetMap (Overpass API), Ember Climate 2025',
+        'source': 'OpenStreetMap (Overpass API), Ember Yearly Electricity Data (CC BY 4.0), ENTSO-E day-ahead prices',
         'total': len(datacenters),
         'ember_annual': ember_with_counts,
         'datacenters': datacenters,
