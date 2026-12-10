@@ -31,8 +31,6 @@ class APastDay(unittest.TestCase):
         asked = []
 
         def fetch_all(label, jobs, parser, describe, deadline):
-            if label == 'Energinet':
-                return {}                           # Denmark from Energinet (energinet.py): nothing here
             read = {}
             for key, _name, url in jobs:
                 asked.append(dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query)))
@@ -43,6 +41,7 @@ class APastDay(unittest.TestCase):
 
         # The slowing down of the requests changes fetch_entsoe for the rest of the process: put it back after.
         with mock.patch.object(fe, 'API_KEY', 'not-a-real-key'), mock.patch.object(fe, 'fetch_all', fetch_all), \
+                mock.patch.object(fe, 'energinet_get', lambda url, deadline: (None, 'HTTP 404')), \
                 mock.patch.object(fe, 'MIN_INTERVAL_S', fe.MIN_INTERVAL_S), mock.patch.object(fe, '_throttle', fe._throttle), \
                 mock.patch.object(fe, 'MAX_WORKERS', fe.MAX_WORKERS), contextlib.redirect_stdout(io.StringIO()):
             return call('https://entsoe.test/api', DAY), asked

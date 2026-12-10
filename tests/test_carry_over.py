@@ -73,7 +73,8 @@ class Feed(unittest.TestCase):
         the endpoint comes back with: None ends the run at once. With `probe`,
         the real find_working_endpoint() runs instead and `probe(url)` is what
         ENTSO-E answers to its requests: (body, None) or (None, reason).
-        `energinet` is what Energinet answers (energinet.py), when it is asked."""
+        `energinet` is what Energinet answers (energinet.py), when it is asked: the
+        answer itself, or (None, reason) for a failure; nothing given is a failure."""
         def answer(build, spec):
             if isinstance(spec, str):
                 return spec                          # the answer itself, as XML
@@ -84,7 +85,6 @@ class Feed(unittest.TestCase):
             'Prices': {zone: answer(price_answer, spec) for zone, spec in (prices or {}).items()},
             'Generation': {zone: answer(generation_answer, spec) for zone, spec in (generation or {}).items()},
             'Flow': {pair: answer(flow_answer, spec) for pair, spec in (flows or {}).items()},
-            'Energinet': {'energinet': energinet} if energinet is not None else {},
         }
         self.asked, self.deadlines = {}, {}
 
@@ -104,9 +104,16 @@ class Feed(unittest.TestCase):
                         print(f'  {label}: {name}... OK ({describe(read[key])})')
             return {key: value for key, value in read.items() if value}
 
+        def energinet_get(url, deadline):
+            self.asked.setdefault('Energinet', []).append(url)
+            if isinstance(energinet, tuple):
+                return energinet
+            return (energinet, None) if energinet is not None else (None, 'HTTP 404')
+
         log = io.StringIO()
         with contextlib.ExitStack() as stack:
             for name, value in (('API_KEY', 'not-a-real-key'), ('utcnow', lambda: when), ('fetch_all', fetch_all),
+                                ('energinet_get', energinet_get),
                                 ('update_forward_curves', lambda deadline=None: None)):
                 stack.enter_context(mock.patch.object(fe, name, value))
             if probe is None:

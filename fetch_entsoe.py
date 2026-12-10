@@ -1654,6 +1654,10 @@ def generation_entry(got):
         DATA_TIME: got[DATA_TIME],
     }
     if got.get('source') == ENERGINET:
+        # Energinet's values have six decimals, and Biomass is the sum of two of
+        # them: one decimal, as the day means and the zones that come rounded.
+        entry['mix'] = {name: round(mw, 1) for name, mw in mix.items()}
+        entry['total_mw'] = round(total, 1)
         entry.update(energinet_fields())
     return entry
 
@@ -1684,37 +1688,81 @@ def energinet_fields(zones=None):
             'changes': energinet.CHANGES}
 
 
+# Energinet asks for at most one request per update of a dataset, and
+# GenerationProdTypeExchange is updated once an hour, while the feed runs every
+# 15 minutes. So it is asked again only when its last answer is an hour old
+# (ENERGINET_EVERY, less ENERGINET_SLACK, as the runs start a little earlier or
+# later than their quarter); in between, Denmark keeps the value it had, by the
+# rule of kept values (carry_over.py). After an HTTP 429 (too many requests) it
+# is not asked again before the next hour. When it was last answered or refused
+# is kept in status.json, block `energinet` (ENERGINET_STATE), from run to run.
+ENERGINET_EVERY = timedelta(hours=1)
+ENERGINET_SLACK = timedelta(minutes=2)
+ENERGINET_STATE = 'energinet'
+
+
+def energinet_get(url, deadline):
+    """Energinet's answer to `url`: (body, None) or (None, reason). Not through
+    fetch_all(), whose HTTP 429 stops every request to ENTSO-E in the run."""
+    return _get(url, deadline)
+
+
+def may_ask_energinet(state, now):
+    """Whether Energinet may be asked at `now`, by the `energinet` block of the
+    last status.json; and, when not, from when it may."""
+    after = carry_over.parse_time((state or {}).get('next_request'))
+    return (after is None or now >= after), after
+
+
+def energinet_state_after(state, outcome, now):
+    """The `energinet` block of status.json after a request at `now` whose
+    outcome was 'ok', 'refused' (HTTP 429) or 'failed'."""
+    state = dict(state or {})
+    state['asked_at'] = now.isoformat()
+    state['outcome'] = outcome
+    if outcome == 'ok':
+        state['answered_at'] = now.isoformat()
+        state['next_request'] = (now + ENERGINET_EVERY - ENERGINET_SLACK).isoformat()
+    elif outcome == 'refused':
+        state['next_request'] = (now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)).isoformat()
+    else:
+        state.pop('next_request', None)          # a failure of another kind: asked again in the next run
+    return state
+
+
 def generation_from_energinet(codes, start, end, now, mean_of, deadline):
-    """{code: what read_generation() gives} for the zones of `codes`, from
-    Energinet, between `start` and `end` (ENTSO-E's periodStart and periodEnd).
-    Each is marked with its source. Empty when Energinet gives nothing."""
+    """({code: what read_generation() gives}, outcome) for the zones of `codes`,
+    from Energinet, between `start` and `end` (ENTSO-E's periodStart and
+    periodEnd). Each zone is marked with its source. The outcome is 'ok',
+    'refused' (HTTP 429) or 'failed' (no answer, or nothing in it)."""
     import energinet
     first = datetime.strptime(start, '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
     last = datetime.strptime(end, '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+    name = '+'.join(codes)
+    t0 = time.monotonic()
+    text, reason = energinet_get(energinet.request_url(first, last, codes), deadline)
+    if text is None:
+        log(f'  Energinet: {name}... FAIL ({reason}) [{time.monotonic() - t0:.1f}s]')
+        return {}, ('refused' if reason == 'HTTP 429' else 'failed')
+    try:
+        records = json.loads(text).get('records')
+    except (ValueError, AttributeError):
+        records = None
+    found = {}
+    for code in codes if isinstance(records, list) else ():
+        got = read_generation(None, now, mean_of, energinet.series_of(records, code))
+        if got:
+            got['source'] = ENERGINET
+            found[code] = got
+    if not found:
+        log(f'  Energinet: {name}... no data [{time.monotonic() - t0:.1f}s]')
+        return {}, 'failed'
+    said = ', '.join(f"{code} {sum(got['mix'].values()):.0f} MW of {got[DATA_TIME][11:16]}" for code, got in found.items())
+    log(f'  Energinet: {name}... OK ({said}) [{time.monotonic() - t0:.1f}s]')
+    return found, 'ok'
 
-    def parse(text):
-        try:
-            records = json.loads(text).get('records')
-        except (ValueError, AttributeError):
-            return None
-        if not isinstance(records, list):
-            return None
-        found = {}
-        for code in codes:
-            got = read_generation(None, now, mean_of, energinet.series_of(records, code))
-            if got:
-                got['source'] = ENERGINET
-                found[code] = got
-        return found or None
 
-    jobs = [('energinet', '+'.join(codes), energinet.request_url(first, last, codes))]
-    answer = fetch_all('Energinet', jobs, parse,
-                       lambda found: ', '.join(f"{code} {sum(got['mix'].values()):.0f} MW of {got[DATA_TIME][11:16]}"
-                                               for code, got in found.items()), deadline)
-    return answer.get('energinet') or {}
-
-
-def fetch_generation(base, deadline=None, wind_solar=None, now=None):
+def fetch_generation(base, deadline=None, wind_solar=None, now=None, energinet_state=None):
     """The generation mix of each zone. With `wind_solar` (a dict), the series
     of solar and wind each answer had are put in it, by zone as asked for.
 
@@ -1724,7 +1772,13 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
 
     In the first hours of a delivery day (mean_day()) the answers go back to
     the start of the day before, and `day_mean` has that day's means, {'day',
-    'zones'}, for the archive: the caller takes it out before publishing."""
+    'zones'}, for the archive: the caller takes it out before publishing.
+
+    `energinet_state` is the `energinet` block of the last status.json: when
+    it is given, Energinet is asked only as often as it allows (see
+    ENERGINET_EVERY), and `energinet_state` of the result is the block for the
+    next status.json, which the caller takes out. Without it (a backfill of the
+    archive), Energinet is asked whenever ENTSO-E lacks a zone of Denmark."""
     if deadline is None:
         deadline = time.monotonic() + TOTAL_BUDGET_S
     now = now or utcnow()
@@ -1756,8 +1810,16 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
     # Only while ENTSO-E answers for the other zones: a run that gets nothing from it publishes nothing.
     lacking = [code for code in ENERGINET_ZONES if code in codes and not fetched.get(code)]
     if lacking and any(fetched.values()):
-        log(f"  {'+'.join(lacking)}: no generation from ENTSO-E - asked of Energinet")
-        fetched.update(generation_from_energinet(lacking, start, end, now, mean_of, deadline))
+        allowed, after = may_ask_energinet(energinet_state, now) if energinet_state is not None else (True, None)
+        if allowed:
+            log(f"  {'+'.join(lacking)}: no generation from ENTSO-E - asked of Energinet")
+            found, outcome = generation_from_energinet(lacking, start, end, now, mean_of, deadline)
+            fetched.update(found)
+            if energinet_state is not None:
+                gen['energinet_state'] = energinet_state_after(energinet_state, outcome, now)
+        else:
+            log(f"  {'+'.join(lacking)}: no generation from ENTSO-E - Energinet not asked before "
+                f"{after:%H:%M} UTC (once an hour): kept from before")
     sources = {code: fetched[code].get('source') for code in codes if fetched.get(code)}
     if wind_solar is not None:
         wind_solar.update({code: fetched[code]['wind_solar'] for code in codes
@@ -1791,7 +1853,10 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
         if data_time:
             gen['zones'][country][DATA_TIME] = data_time     # as old as the oldest of its zones
         if any(sources.get(zc) == ENERGINET for zc in zone_codes):
-            gen['zones'][country].update(energinet_fields({zc: sources.get(zc) for zc in zone_codes}))
+            country_entry = gen['zones'][country]      # rounded as its zones from Energinet (generation_entry())
+            country_entry['mix'] = {name: round(mw, 1) for name, mw in merged_mix.items()}
+            country_entry['total_mw'] = round(total, 1)
+            country_entry.update(energinet_fields({zc: sources.get(zc) for zc in zone_codes}))
         for zc in zone_codes:
             gen['zones'].pop(zc, None)
         print(f'  Consolidated generation {"+".join(zone_codes)} → {country}')
@@ -2360,11 +2425,15 @@ def write_status(status, run_started):
     """status.json: the run's outcome plus, for each of the three files as they
     are published now, how many entries it has, how many of them this run
     obtained and how many are from earlier runs."""
+    # When Energinet was last asked, after the counts: a run that did not ask keeps the block it had.
+    energinet_state = status.pop(ENERGINET_STATE, None) or (load_json('data/status.json') or {}).get(ENERGINET_STATE)
     counts = carry_over.published_counts(run_started)
     for existing in ('prices_zones', 'generation_zones', 'flow_corridors'):
         status[existing] = counts[existing]
     status['run_started'] = run_started.isoformat()
     status.update(counts)
+    if energinet_state:
+        status[ENERGINET_STATE] = energinet_state
     write_json('data/status.json', status, indent=2)
 
 
@@ -2427,7 +2496,9 @@ def main():
 
     print('\nFetching generation mix...')
     wind_solar = {}
-    gen = fetch_generation(base, next_deadline(), wind_solar)
+    energinet_state = (load_json('data/status.json') or {}).get(ENERGINET_STATE) or {}
+    gen = fetch_generation(base, next_deadline(), wind_solar, energinet_state=energinet_state)
+    energinet_state = gen.pop('energinet_state', energinet_state)
     gen_means = gen.pop('day_mean', None)
     wind_solar_sources = gen.pop('wind_solar_sources', None)
     print(f"  → {len(gen['zones'])} zones\n")
@@ -2450,7 +2521,8 @@ def main():
 
     wait_for_omip()
 
-    write_status({'status': 'ok', 'endpoint': base, 'time': utcnow().isoformat()}, run_started)
+    write_status({'status': 'ok', 'endpoint': base, 'time': utcnow().isoformat(),
+                  **({ENERGINET_STATE: energinet_state} if energinet_state else {})}, run_started)
 
     print(f'\nDone in {time.monotonic() - started:.0f}s')
     # With nothing at all from ENTSO-E: a warning, and a failure only after NO_DATA_ALERT_AFTER without data.

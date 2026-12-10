@@ -156,6 +156,107 @@ class TheSwitch(Feed):
         self.assertIn('energidataservice.dk', dk['attribution'])
 
 
+class OnceAnHour(Feed):
+    """Energinet is asked at most once an hour, and not before the next hour after an HTTP 429."""
+
+    WHEN = datetime(2026, 12, 1, 12, 30, 5, tzinfo=timezone.utc)
+
+    def run_at(self, minutes, energinet=None, generation=None):
+        self.asked = {}
+        return self.entsoe(self.WHEN + timedelta(minutes=minutes), generation=generation or {'PT': 8000},
+                           flows={('PT', 'ES'): 1000}, energinet=energinet if energinet is not None else answer())
+
+    def state(self):
+        with open('data/status.json', encoding='utf-8') as f:
+            return json.load(f).get('energinet')
+
+    def dk(self):
+        with open('data/generation-mix.json', encoding='utf-8') as f:
+            return json.load(f)['zones']['DK']
+
+    def test_asked_again_only_when_the_answer_is_an_hour_old(self):
+        self.run_at(0)
+        self.assertEqual(len(self.asked['Energinet']), 1)
+        state = self.state()
+        self.assertEqual(state['outcome'], 'ok')
+        self.assertEqual(state['answered_at'], '2026-12-01T12:30:05+00:00')
+        self.assertEqual(state['next_request'], '2026-12-01T13:28:05+00:00')    # an hour, less two minutes
+        first = self.dk()
+
+        for minutes in (15, 30, 45):
+            _code, log = self.run_at(minutes)
+            self.assertNotIn('Energinet', self.asked, minutes)
+            self.assertIn('Energinet not asked before 13:28 UTC (once an hour): kept from before', log)
+            dk = self.dk()
+            self.assertTrue(dk['carried_over'])                                 # the value it had
+            self.assertEqual(dk['mix'], first['mix'])
+            self.assertEqual(dk['fetched_at'], first['fetched_at'])
+            self.assertEqual(self.state(), state)                               # kept from run to run
+
+        self.run_at(60)
+        self.assertEqual(len(self.asked['Energinet']), 1)
+        self.assertNotIn('carried_over', self.dk())
+        self.assertEqual(self.state()['next_request'], '2026-12-01T14:28:05+00:00')
+
+    def test_after_a_429_not_before_the_next_hour_and_entsoe_goes_on(self):
+        _code, log = self.run_at(0, energinet=(None, 'HTTP 429'))
+        self.assertIn('Energinet: DK1+DK2... FAIL (HTTP 429)', log)
+        self.assertEqual(self.state()['outcome'], 'refused')
+        self.assertEqual(self.state()['next_request'], '2026-12-01T13:00:00+00:00')
+        self.assertIn('Flow', self.asked)                                      # ENTSO-E is asked as before
+        self.assertIn('PT→ES', json.load(open('data/cross-border-flows.json'))['corridors'])
+
+        self.run_at(15)                                                         # 12:45: still the same hour
+        self.assertNotIn('Energinet', self.asked)
+        self.run_at(30)                                                         # 13:00:05
+        self.assertEqual(len(self.asked['Energinet']), 1)
+        self.assertEqual(self.state()['outcome'], 'ok')
+
+    def test_another_failure_is_tried_again_in_the_next_run(self):
+        self.run_at(0, energinet=(None, 'HTTP 503'))
+        self.assertEqual(self.state()['outcome'], 'failed')
+        self.assertNotIn('next_request', self.state())
+        self.run_at(15)
+        self.assertEqual(len(self.asked['Energinet']), 1)
+
+    def test_with_entsoe_answering_for_denmark_nothing_changes(self):
+        self.run_at(0)
+        state = self.state()
+        self.run_at(15, generation={'PT': 8000, 'DK1': 3000, 'DK2': 2000})
+        self.assertNotIn('Energinet', self.asked)
+        self.assertEqual(self.state(), state)
+
+
+class Rounded(Feed):
+    WHEN = datetime(2026, 12, 1, 12, 30, 5, tzinfo=timezone.utc)
+
+    def dk(self):
+        with open('data/generation-mix.json', encoding='utf-8') as f:
+            return json.load(f)['zones']['DK']
+
+    def assertOneDecimal(self, value):
+        self.assertEqual(value, round(value, 1), value)
+
+    def test_denmark_has_one_decimal(self):
+        self.entsoe(self.WHEN, generation={'PT': 8000}, energinet=answer())
+        dk = self.dk()
+        for value in list(dk['mix'].values()) + [dk['total_mw']]:
+            self.assertOneDecimal(value)
+        self.assertAlmostEqual(dk['total_mw'], sum(dk['mix'].values()), places=6)
+
+    def test_and_with_one_zone_from_each_source(self):
+        self.entsoe(self.WHEN, generation={'PT': 8000, 'DK1': 3000}, energinet=answer())
+        for value in list(self.dk()['mix'].values()) + [self.dk()['total_mw']]:
+            self.assertOneDecimal(value)
+
+    def test_and_in_the_day_means(self):
+        self.entsoe(datetime(2026, 12, 1, 23, 50, 5, tzinfo=timezone.utc), generation={'PT': 8000}, energinet=answer())
+        with open('data/archive/generation-mix-2026-12-01.json', encoding='utf-8') as f:
+            dk = json.load(f)['zones']['DK']
+        for value in list(dk['mix'].values()) + [dk['total_mw']]:
+            self.assertOneDecimal(value)
+
+
 class TheForecastError(unittest.TestCase):
     def test_bosnia_has_no_error_and_says_why(self):
         self.assertIn('BA', ff.NOT_COMPARED)
