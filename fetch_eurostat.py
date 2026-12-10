@@ -31,7 +31,7 @@ lags ~2 years (year t-2). Heat-pump / energy-balance data is also annual.
 
 Design - standalone producer, FAIL-SAFE: on any error it logs and exits 0
 WITHOUT writing, so a bad run never overwrites a previously good
-data/transition-pt.json. Stdlib only (urllib/json), like fetch_gb.py.
+data/transition.json. Stdlib only (urllib/json), like fetch_gb.py.
 
 NOTE (codes to confirm on first live run, like fetch_gb.py was): the exact
 Eurostat dimension codes below are best-known values. The fetcher tries a few
