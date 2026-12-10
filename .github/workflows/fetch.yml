@@ -169,6 +169,17 @@ jobs:
         env:
           ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
         run: python fetch_forecast.py
+      # The day-ahead forecast capacity of the borders that have one (CC BY 4.0), for the
+      # use of each border on the Grid Monitor. Each corridor is asked for once a day, from
+      # 12:00 Brussels time; most runs make no request (see fetch_transfer_capacity.py).
+      - name: Forecast capacity of the borders (ENTSO-E 11.1.A)
+        id: transfer_capacity
+        if: ${{ !cancelled() && steps.fresh.outputs.skip != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+        run: python fetch_transfer_capacity.py
       # Reads data/spot-prices-intervals.json, which the ENTSO-E step above keeps, and OMIE's files.
       - name: Negative, zero and low prices (OMIE and ENTSO-E)
         id: low_prices
