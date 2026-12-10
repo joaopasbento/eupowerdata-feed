@@ -24,7 +24,9 @@ actuals are revised, and the 24 hours of each run overwrite what was kept.
 
 A zone that did not answer in a run keeps its series, with the time they were
 obtained and the mark carried_over. The licence is the source's terms: actual
-generation (16.1.B&C) is not on ENTSO-E's list of data free to reuse.
+generation (16.1.B&C) is not on ENTSO-E's list of data free to reuse. The
+zones of Denmark that ENTSO-E has no generation for are Energinet's (see
+energinet.py), under CC BY 4.0, and say so: `source` "energinet".
 
 fetch_entsoe.py calls save() after the generation mix is published and never
 depends on it: a failure here is logged and changes nothing else.
@@ -111,10 +113,15 @@ def read(path=PATH):
     return series, {zone: entry for zone, entry in zones.items() if isinstance(entry, dict)}
 
 
-def save(obtained, now, order=None, path=PATH):
+def save(obtained, now, order=None, path=PATH, sources=None):
     """Put this run's series ({zone: series_of()}) into the file, over what it
     had for the same intervals, and take out what has left the window. Returns
-    how many zones the file has; with nothing obtained it is left as it was."""
+    how many zones the file has; with nothing obtained it is left as it was.
+
+    `sources` ({zone: 'energinet'}) names the zones of this run that came from
+    Energinet and not from ENTSO-E (fetch_entsoe.py, energinet.py): their
+    entry says so in `source`, which a zone kept from an earlier run keeps."""
+    sources = sources or {}
     if not obtained:
         return 0
     start, end = window_of(now)
@@ -139,9 +146,13 @@ def save(obtained, now, order=None, path=PATH):
         entry[DATA_TIME] = iso(max(at for _step, values in merged.values() for at in values))
         if zone in obtained:
             entry[FETCHED_AT] = stamp
+            if sources.get(zone):
+                entry['source'] = sources[zone]
         else:
             entry[FETCHED_AT] = (entries.get(zone) or {}).get(FETCHED_AT)
             entry[CARRIED_OVER] = True
+            if (entries.get(zone) or {}).get('source'):
+                entry['source'] = entries[zone]['source']
         zones[zone] = entry
     doc = {
         'updated': stamp,

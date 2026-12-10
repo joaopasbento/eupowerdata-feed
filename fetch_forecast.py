@@ -57,9 +57,12 @@ per fuel type, and hardly any solar, and its forecast splits wind between
 onshore and offshore otherwise (over 30 days the actual was 0.29 times the
 forecast onshore, 3.5 times offshore and 0.02 times for solar). The numbers
 are published as ENTSO-E has them, and the zone's entry, its file and its line
-of the index say so in `known_issue` (KNOWN_ISSUES). Denmark has one too, of
-the feed's own, as the source gave no notice: the actual generation of DK1 and
-DK2 has not been published since 4 Nov 2026, so its days have no error.
+of the index say so in `known_issue` (KNOWN_ISSUES). Bosnia and Herzegovina
+has one of the feed's own, and its error is not worked out (NOT_COMPARED).
+Denmark's actual generation has not been on ENTSO-E since 4 Nov 2026: the feed
+takes it from Energinet (energinet.py, through wind_solar_actual.py), and the
+entry of Denmark says so in `actual_source` and `attribution`. A zone whose
+days have no actual at all is given the note NO_ACTUAL, worked out each run.
 
     {updated, data_time, timezone,
      wind_solar: {license, source, zones: {PT: {eic[, known_issue], days: {"2026-11-18":
@@ -142,19 +145,30 @@ SOURCE = ('ENTSO-E Transparency Platform, items 14.1.D (day-ahead forecast of wi
           '16.1.B&C (actual generation per production type)')
 
 # Zones whose numbers, as ENTSO-E publishes them, cannot be compared as the others: the forecast and the actual
-# are not of the same plants (NL), or the actual is no longer published (DK). The numbers are published as they
-# are; the zone's entry, its file and the index say so in `known_issue`.
+# are not of the same plants. The numbers are published as they are; the zone's entry, its file and the index say
+# so in `known_issue`. In the zones of NOT_COMPARED the difference is so large that it is not worked out at all:
+# their days have the forecast and the actual, and no error (the summary of each technology has no hours), so
+# they are left out of every mean of the error.
 KNOWN_ISSUES = {
-    'DK': ('No notice from ENTSO-E or Energinet: the actual generation per production type (16.1.B&C) of DK1 '
-           'and DK2 has not been published since 4 Nov 2026, around 09:00 Brussels time, as the Transparency '
-           'Platform itself shows. The forecast is still published, so the days since then have a forecast and '
-           'no actual, and no error.'),
     'NL': ('TenneT NL notice on the ENTSO-E Transparency Platform: the actual generation covers only what can be '
            'identified per fuel type (the rest is published as "other" or not at all), and solar is mostly not '
            'available. The day-ahead forecast does not match that split: since at least Oct 2026 it puts most of '
            'the wind onshore, while the actual puts most of it offshore, and the actual solar is a small part of '
            'the forecast. The error of each technology shows that difference, not the quality of the forecast.'),
+    'BA': ("Note of EUPowerData (no notice from the source): in Bosnia and Herzegovina the day-ahead forecast and "
+           "the actual generation published on the ENTSO-E Transparency Platform are not of the same plants. The "
+           "forecast follows the whole fleet (up to 286 MW of wind and 190 MW of solar, against 308 and 244 MW "
+           "installed, as ENTSO-E gives them), while the actual stays below about 55 MW for each, month after "
+           "month (0.16 and 0.22 times the forecast over the 30 days to 10 Dec 2026). The forecast error is "
+           "therefore not worked out for Bosnia and Herzegovina."),
 }
+NOT_COMPARED = {'BA'}
+
+# A zone whose days have a forecast and no actual value at all says so, in the feed's own words (no source gave
+# notice of it): it was so for Denmark from 4 Nov 2026, when ENTSO-E stopped publishing its actual generation, until
+# the feed took it from Energinet (energinet.py). Worked out in every run, never written by hand for a zone.
+NO_ACTUAL = ('Note of EUPowerData: no actual generation per production type has been published for these days, '
+             'so they have a forecast and no error.')
 
 # The zones asked for, as the generation is: {published name: [zone codes]}.
 _ASKED = [code for code in fe.GEN_COUNTRIES if code in fe.ZONES and code not in fe.ELEXON_ZONES]
@@ -207,10 +221,11 @@ def summary(forecast, actual):
     }
 
 
-def day_block(day, forecasts, actuals):
+def day_block(day, forecasts, actuals, compare=True):
     """A day of a zone: {start, hours, technology: {forecast, actual, error},
     summary}, from its hourly forecasts and actuals ({name: [...]}). None when
-    the day has no forecast."""
+    the day has no forecast. Without `compare` (NOT_COMPARED) the error is not
+    worked out: every hour of it is null and the summary has no hours."""
     start, end = carry_over.day_bounds(day)
     hours = int((end - start) / HOUR)
     block = {'start': iso(start), 'hours': hours}
@@ -223,6 +238,10 @@ def day_block(day, forecasts, actuals):
         # they come out the same when a later run starts from the forecast the file has.
         forecast = [_mw(v) for v in forecast]
         actual = [_mw(v) for v in (actuals.get(name) or [None] * hours)]
+        if not compare:
+            block[name] = {'forecast': forecast, 'actual': actual, 'error': [None] * hours}
+            totals[name] = {'hours': 0}
+            continue
         block[name] = {
             'forecast': forecast,
             'actual': actual,
@@ -260,16 +279,18 @@ def stored_forecast(entry, day):
             for name in NAMES if isinstance(block.get(name), dict) and isinstance(block[name].get('forecast'), list)}
 
 
-def build(name, forecasts, kept, stamps, now):
+def build(name, forecasts, kept, stamps, now, sources=None):
     """A zone's entry from its hourly forecasts ({day: {technology: ([values],
     [zones])}}) and the actuals kept (`kept`, by zone). None when no day has a
-    forecast."""
+    forecast. `sources` ({zone: 'energinet'}) says which zones' actuals came
+    from Energinet (wind_solar_actual.py)."""
     days, zones_of, last = {}, {}, None
     for day in _days(now):
         given = forecasts.get(day) or {}
         actuals = {technology: actual_hours(name, technology, day, kept, zones)
                    for technology, (_values, zones) in given.items()}
-        block = day_block(day, {technology: values for technology, (values, _zones) in given.items()}, actuals)
+        block = day_block(day, {technology: values for technology, (values, _zones) in given.items()}, actuals,
+                          compare=name not in NOT_COMPARED)
         if block is None:
             continue
         days[day.isoformat()] = block
@@ -283,14 +304,29 @@ def build(name, forecasts, kept, stamps, now):
     if not days:
         return None
     entry = {'eic': ', '.join(fe.GEN_ZONES[zone] for zone in PARTS[name]), 'days': days, 'forecast_zones': zones_of}
-    if name in KNOWN_ISSUES:
-        entry['known_issue'] = KNOWN_ISSUES[name]
+    issue = issue_of(name, last is not None)
+    if issue:
+        entry['known_issue'] = issue
+    from_energinet = [zone for zone in PARTS[name] if (sources or {}).get(zone) == fe.ENERGINET]
+    if from_energinet:
+        import energinet
+        entry['actual_source'] = (energinet.SOURCE if len(from_energinet) == len(PARTS[name]) else
+                                  f"{'+'.join(from_energinet)}: {energinet.SOURCE}; the rest: ENTSO-E 16.1.B&C")
+        entry['attribution'] = energinet.ATTRIBUTION
     if last is not None:
         entry[DATA_TIME] = iso(last)
     updated = [stamps[zone] for zone in PARTS[name] if stamps.get(zone)]
     if updated:
         entry['actual_updated'] = min(updated, key=parse_time)       # as old as the oldest of its zones
     return entry
+
+
+def issue_of(name, has_actual):
+    """What a zone's entry says in `known_issue`: the note of KNOWN_ISSUES, or NO_ACTUAL when its days have no
+    actual value at all; None for neither."""
+    if name in KNOWN_ISSUES:
+        return KNOWN_ISSUES[name]
+    return None if has_actual else NO_ACTUAL
 
 
 def forecasts_of(name, read, day):
@@ -344,6 +380,7 @@ def main(now=None, get=http_get, budget=None, interval=0.25):
     previous = load_json(OUT_PATH)
     kept, kept_entries = wind_solar_actual.read()
     stamps = {zone: entry.get(FETCHED_AT) for zone, entry in kept_entries.items()}
+    sources = {zone: entry.get('source') for zone, entry in kept_entries.items() if entry.get('source')}
 
     jobs = plan(previous, now)
     print(f'Wind and solar forecast: {len(jobs)} requests for delivery days {days[1]} and {days[0]}; '
@@ -360,7 +397,7 @@ def main(now=None, get=http_get, budget=None, interval=0.25):
         if name not in PARTS:
             continue
         forecasts = {day: stored_forecast(entry, day) for day in days}
-        rebuilt = build(name, forecasts, kept, stamps, now)
+        rebuilt = build(name, forecasts, kept, stamps, now, sources)
         if rebuilt:
             before[name] = {**{k: entry[k] for k in (FETCHED_AT, 'carried_over') if k in entry}, **rebuilt}
 
@@ -387,7 +424,7 @@ def main(now=None, get=http_get, budget=None, interval=0.25):
             continue
         silent.pop(name, None)
         forecasts = {day: forecasts_of(name, read, day) for day in days}
-        entry = build(name, forecasts, kept, stamps, now)
+        entry = build(name, forecasts, kept, stamps, now, sources)
         if entry is None:
             failed.add(name)
             continue
@@ -448,6 +485,12 @@ def last_actual(days):
     return iso(last) if last else None
 
 
+def file_issue(name, entry, days):
+    """The note of a zone's file of 30 days: that of KNOWN_ISSUES, or NO_ACTUAL when none of its days has an
+    actual value."""
+    return issue_of(name, last_actual(days) is not None)
+
+
 def publish(doc, now):
     """Write the files of the zones that changed, from the records of the
     archive of the days of the window, and the index. Returns (how many files
@@ -473,7 +516,8 @@ def publish(doc, now):
                 'source': doc[BLOCK]['source'],
                 'error': doc[BLOCK]['error'],
                 'eic': ', '.join(fe.GEN_ZONES[zone] for zone in PARTS[name]),
-                **({'known_issue': KNOWN_ISSUES[name]} if name in KNOWN_ISSUES else {}),
+                **({'known_issue': issue} if (issue := file_issue(name, entry, days)) else {}),
+                **{key: entry[key] for key in ('actual_source', 'attribution') if key in entry},
                 **({'forecast_zones': entry['forecast_zones']} if entry.get('forecast_zones') else {}),
                 'days': days,
             },
@@ -481,7 +525,8 @@ def publish(doc, now):
         written += write_json_if_changed(ZONE_PATH.format(zone=name), zone_file, separators=(',', ':'))
         listed[name] = {'days': len(days), 'first': min(days), 'last': max(days), DATA_TIME: data_time,
                         **{key: entry[key] for key in (FETCHED_AT, 'actual_updated', CARRIED_OVER) if key in entry},
-                        **({'known_issue': KNOWN_ISSUES[name]} if name in KNOWN_ISSUES else {})}
+                        **({'known_issue': issue} if issue else {}),
+                        **{key: entry[key] for key in ('actual_source', 'attribution') if key in entry}}
     write_json(INDEX_PATH, {
         'updated': doc['updated'],
         DATA_TIME: latest(entry[DATA_TIME] for entry in listed.values()),
@@ -599,7 +644,8 @@ def fill_days(base, now=None, ask=None, sleep=time.sleep, commit=None, previous=
                 kept = {zone: actuals[zone].get(day) or {} for zone in PARTS[name]}
                 block = day_block(day, {technology: values for technology, (values, _zones) in given.items()},
                                   {technology: actual_hours(name, technology, day, kept, zones)
-                                   for technology, (_values, zones) in given.items()})
+                                   for technology, (_values, zones) in given.items()},
+                                  compare=name not in NOT_COMPARED)
                 if block:
                     blocks.setdefault(day, {})[name] = block
                     count += 1

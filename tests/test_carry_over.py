@@ -56,7 +56,7 @@ class Feed(unittest.TestCase):
         os.makedirs('data')
 
     def entsoe(self, when, prices=None, generation=None, flows=None, endpoint='https://entsoe.test/api',
-               probe=None):
+               probe=None, energinet=None):
         """One run of fetch_entsoe.py at `when`. ENTSO-E answers only for what
         is given: prices {zone: EUR/MWh}, generation {zone: MW}, flows
         {(from, to): MW}. Returns (exit code, log).
@@ -72,7 +72,8 @@ class Feed(unittest.TestCase):
         the time limit each dataset was given. `endpoint` is what the test of
         the endpoint comes back with: None ends the run at once. With `probe`,
         the real find_working_endpoint() runs instead and `probe(url)` is what
-        ENTSO-E answers to its requests: (body, None) or (None, reason)."""
+        ENTSO-E answers to its requests: (body, None) or (None, reason).
+        `energinet` is what Energinet answers (energinet.py), when it is asked."""
         def answer(build, spec):
             if isinstance(spec, str):
                 return spec                          # the answer itself, as XML
@@ -83,6 +84,7 @@ class Feed(unittest.TestCase):
             'Prices': {zone: answer(price_answer, spec) for zone, spec in (prices or {}).items()},
             'Generation': {zone: answer(generation_answer, spec) for zone, spec in (generation or {}).items()},
             'Flow': {pair: answer(flow_answer, spec) for pair, spec in (flows or {}).items()},
+            'Energinet': {'energinet': energinet} if energinet is not None else {},
         }
         self.asked, self.deadlines = {}, {}
 

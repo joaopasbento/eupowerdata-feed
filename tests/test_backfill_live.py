@@ -31,6 +31,8 @@ class APastDay(unittest.TestCase):
         asked = []
 
         def fetch_all(label, jobs, parser, describe, deadline):
+            if label == 'Energinet':
+                return {}                           # Denmark from Energinet (energinet.py): nothing here
             read = {}
             for key, _name, url in jobs:
                 asked.append(dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query)))

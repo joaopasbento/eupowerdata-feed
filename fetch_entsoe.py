@@ -927,14 +927,17 @@ def latest_generation(xml_str, now, all_series=None):
     }
 
 
-def read_generation(xml_str, now, mean_of=None):
+def read_generation(xml_str, now, mean_of=None, all_series=None):
     """latest_generation() and, under 'wind_solar', the series the answer has
     for solar and wind, for wind_solar_actual.py to keep (the forecast error
     is worked out from them: see fetch_forecast.py). They are not published
     in generation-mix.json, and failing to read them changes nothing else.
     With `mean_of` (a delivery day), its means are under 'means' (see "The
-    mean of a day"), when the answer has generation for it."""
-    all_series = read_series(xml_str)
+    mean of a day"), when the answer has generation for it. `all_series` is
+    the answer already read, as read_series() gives it (Energinet's records
+    are turned into it: energinet.py)."""
+    if all_series is None:
+        all_series = read_series(xml_str)
     got = latest_generation(xml_str, now, all_series)
     if got and mean_of is not None:
         means = generation_means(all_series, [mean_of]).get(mean_of)
@@ -1204,15 +1207,19 @@ def mean_of_zones(parts):
             DATA_TIME: carry_over.oldest(part[DATA_TIME] for part in parts)}
 
 
-def zone_means(found, day, fetched_at=None):
+def zone_means(found, day, fetched_at=None, sources=None):
     """{zone: entry} of a day-mean file, in the feed's order, from {code: {day:
     means}} as generation_means() gives them for each code asked for, with the
-    zones of CONSOLIDATE put together as in fetch_generation()."""
+    zones of CONSOLIDATE put together as in fetch_generation(). `sources`
+    ({code: ENERGINET or None}) says which zones were taken from Energinet."""
+    sources = sources or {}
     of_day = {code: by_day[day] for code, by_day in found.items() if by_day and day in by_day}
     zones = {}
     for country, codes in CONSOLIDATE.items():
         if all(code in of_day for code in codes):
             zones[country] = mean_entry(mean_of_zones([of_day[code] for code in codes]), fetched_at)
+            if any(sources.get(code) == ENERGINET for code in codes):
+                zones[country].update(energinet_fields({code: sources.get(code) for code in codes}))
     for code, means in of_day.items():
         if code not in SUBZONES:
             zones[code] = mean_entry(means, fetched_at)
@@ -1639,12 +1646,71 @@ def generation_entry(got):
     mix = got['mix']
     total = sum(mix.values())
     renewable = sum(mix.get(rt, 0) for rt in RENEWABLE_TYPES)
-    return {
+    entry = {
         'mix': mix,
         'total_mw': total,
         'renewable_pct': round((renewable / total) * 100, 1) if total > 0 else 0,
         DATA_TIME: got[DATA_TIME],
     }
+    if got.get('source') == ENERGINET:
+        entry.update(energinet_fields())
+    return entry
+
+
+# --- Denmark from Energinet ---
+#
+# ENTSO-E has had no generation per production type for DK1 and DK2 since 4 Nov
+# 2026. A zone of ENERGINET_ZONES that ENTSO-E gives nothing for in a run is
+# taken from Energinet's Energi Data Service (energinet.py), in one request for
+# the zones that lack it; one that ENTSO-E answers for is ENTSO-E's, so the
+# feed goes back to ENTSO-E by itself. Such a zone, and Denmark when one of
+# its zones is from Energinet, says so in generation-mix.json and in the
+# archive: `source`, `license` (only when all of it is Energinet's),
+# `attribution` and `changes` (what the feed changed, which CC BY asks to say).
+ENERGINET = 'energinet'
+ENERGINET_ZONES = ('DK1', 'DK2')
+
+
+def energinet_fields(zones=None):
+    """What a zone (or a country, with the `zones` of it from each source:
+    {code: ENERGINET or None}) taken from Energinet says of its source."""
+    import energinet
+    if zones and not all(source == ENERGINET for source in zones.values()):
+        named = '; '.join(f"{code}: {'Energinet' if source == ENERGINET else 'ENTSO-E Transparency Platform'}"
+                          for code, source in zones.items())
+        return {'source': named, 'attribution': energinet.ATTRIBUTION, 'changes': energinet.CHANGES}
+    return {'source': energinet.SOURCE, 'license': energinet.LICENSE, 'attribution': energinet.ATTRIBUTION,
+            'changes': energinet.CHANGES}
+
+
+def generation_from_energinet(codes, start, end, now, mean_of, deadline):
+    """{code: what read_generation() gives} for the zones of `codes`, from
+    Energinet, between `start` and `end` (ENTSO-E's periodStart and periodEnd).
+    Each is marked with its source. Empty when Energinet gives nothing."""
+    import energinet
+    first = datetime.strptime(start, '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+    last = datetime.strptime(end, '%Y%m%d%H%M').replace(tzinfo=timezone.utc)
+
+    def parse(text):
+        try:
+            records = json.loads(text).get('records')
+        except (ValueError, AttributeError):
+            return None
+        if not isinstance(records, list):
+            return None
+        found = {}
+        for code in codes:
+            got = read_generation(None, now, mean_of, energinet.series_of(records, code))
+            if got:
+                got['source'] = ENERGINET
+                found[code] = got
+        return found or None
+
+    jobs = [('energinet', '+'.join(codes), energinet.request_url(first, last, codes))]
+    answer = fetch_all('Energinet', jobs, parse,
+                       lambda found: ', '.join(f"{code} {sum(got['mix'].values()):.0f} MW of {got[DATA_TIME][11:16]}"
+                                               for code, got in found.items()), deadline)
+    return answer.get('energinet') or {}
 
 
 def fetch_generation(base, deadline=None, wind_solar=None, now=None):
@@ -1686,9 +1752,17 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
     fetched = fetch_all('Generation', jobs, lambda text: read_generation(text, now, mean_of),
                         lambda got: (f"{len(got['mix'])} types, {sum(got['mix'].values()):.0f} MW, "
                                      f"{_data_of(got, now)}"), deadline)
+    # Only while ENTSO-E answers for the other zones: a run that gets nothing from it publishes nothing.
+    lacking = [code for code in ENERGINET_ZONES if code in codes and not fetched.get(code)]
+    if lacking and any(fetched.values()):
+        log(f"  {'+'.join(lacking)}: no generation from ENTSO-E - asked of Energinet")
+        fetched.update(generation_from_energinet(lacking, start, end, now, mean_of, deadline))
+    sources = {code: fetched[code].get('source') for code in codes if fetched.get(code)}
     if wind_solar is not None:
         wind_solar.update({code: fetched[code]['wind_solar'] for code in codes
                            if fetched.get(code) and fetched[code].get('wind_solar')})
+        gen['wind_solar_sources'] = {code: source for code, source in sources.items()
+                                     if source and code in wind_solar}      # taken out before publishing
 
     for code in codes:                   # same order as before, so the file keeps its zone order
         got = fetched.get(code)
@@ -1715,13 +1789,15 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None):
         data_time = carry_over.oldest(z.get(DATA_TIME) for z in zone_data)
         if data_time:
             gen['zones'][country][DATA_TIME] = data_time     # as old as the oldest of its zones
+        if any(sources.get(zc) == ENERGINET for zc in zone_codes):
+            gen['zones'][country].update(energinet_fields({zc: sources.get(zc) for zc in zone_codes}))
         for zc in zone_codes:
             gen['zones'].pop(zc, None)
         print(f'  Consolidated generation {"+".join(zone_codes)} → {country}')
 
     if mean_of is not None:
         found = {code: {mean_of: got['means']} for code, got in fetched.items() if got and got.get('means')}
-        gen['day_mean'] = {'day': mean_of, 'zones': zone_means(found, mean_of, utcnow().isoformat())}
+        gen['day_mean'] = {'day': mean_of, 'zones': zone_means(found, mean_of, utcnow().isoformat(), sources)}
     return gen
 
 
@@ -2196,13 +2272,13 @@ def keep_price_intervals(found, day):
         print(f'  Prices at the market\'s resolution not kept: {type(e).__name__}: {e}')
 
 
-def keep_wind_solar(found):
+def keep_wind_solar(found, sources=None):
     """Keep the day's series of solar and wind that the generation answers had
-    (wind_solar_actual.py). After the generation mix is published, and never
-    the reason a run fails."""
+    (wind_solar_actual.py), with the zones that came from Energinet. After the
+    generation mix is published, and never the reason a run fails."""
     try:
         import wind_solar_actual
-        count = wind_solar_actual.save(found, utcnow())
+        count = wind_solar_actual.save(found, utcnow(), sources=sources)
         if count:
             print(f'Kept the wind and solar series of the day for {count} zones ({wind_solar_actual.PATH})')
     except Exception as e:  # noqa: BLE001
@@ -2318,13 +2394,14 @@ def main():
     wind_solar = {}
     gen = fetch_generation(base, next_deadline(), wind_solar)
     gen_means = gen.pop('day_mean', None)
+    wind_solar_sources = gen.pop('wind_solar_sources', None)
     print(f"  → {len(gen['zones'])} zones\n")
     gen_count = publish(gen, 'zones', 'data/generation-mix.json', GEN_ORDER, 'generation-mix')
     if gen_means and gen_means['zones']:
         archive_day_means('generation-mix', gen_means['day'], gen_means['zones'], utcnow().isoformat())
     if gen_count > 0:
         refresh_archive_index()
-    keep_wind_solar(wind_solar)
+    keep_wind_solar(wind_solar, wind_solar_sources)
 
     print('\nFetching cross-border flows...')
     flows = fetch_flows(base, next_deadline())
