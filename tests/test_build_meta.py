@@ -32,7 +32,8 @@ class BuildMeta(unittest.TestCase):
 
         # The eleven of the PHP first, in its order; then the other files the site reads
         self.assertEqual(list(meta['datasets']), list(build_meta.FILES) + ['fx-rates', 'low-prices', 'balancing-prices',
-                                                                           'weather', 'open-prices', 'outages', 'forecast'])
+                                                                           'weather', 'open-prices', 'transfer-capacity',
+                                                                           'outages', 'forecast'])
         self.assertEqual((meta['last_update'], meta['trigger']), ('2026-11-19T17:30:00+00:00', 'feed_workflow_dispatch'))
         spot = meta['datasets']['spot-prices']
         self.assertEqual((spot['exists'], spot['updated'], spot['zones']), (True, '2026-11-19T17:00:00+00:00', 2))
@@ -55,6 +56,12 @@ class BuildMeta(unittest.TestCase):
         self.put('open-prices', {'updated': '2026-11-23T17:00:00+00:00', 'zones': {'DE-LU': {}, 'GB': {}, 'PT': {}}})
         info = build_meta.build({}, None, self.folder)['datasets']['open-prices']
         self.assertEqual((info['exists'], info['updated'], info['zones']), (True, '2026-11-23T17:00:00+00:00', 3))
+
+    def test_the_capacity_of_the_borders_says_how_many_corridors_it_has(self):
+        self.put('transfer-capacity', {'updated': '2026-12-10T13:58:52+00:00',
+                                       'forecast_capacity': {'corridors': {'PT→ES': {}, 'ES→PT': {}}}})
+        info = build_meta.build({}, None, self.folder)['datasets']['transfer-capacity']
+        self.assertEqual((info['exists'], info['updated'], info['corridors']), (True, '2026-12-10T13:58:52+00:00', 2))
 
     def test_a_dataset_kept_in_one_file_per_zone_is_one_entry_made_from_its_index(self):
         os.makedirs(os.path.join(self.folder, 'outages'))

@@ -1255,6 +1255,7 @@ def corridor_mean(parts, frm, to, fetched_at=None):
              DATA_TIME: max(shared).isoformat(), 'period': DAY_MEAN, 'intervals': _count(shared, lengths, step)}
     if fetched_at:
         entry[FETCHED_AT] = fetched_at
+    entry.update(licence_of(frm, to))
     return entry
 
 
@@ -1856,6 +1857,7 @@ def fetch_flows(base, deadline=None, now=None):
                 'latest': got['latest'],
                 'values': got['values'],
                 DATA_TIME: got[DATA_TIME],
+                **licence_of(frm, to),
             }
 
     flows['net'] = net_flows(flows['corridors'])
@@ -1868,6 +1870,37 @@ def fetch_flows(base, deadline=None, now=None):
                 means[f'{frm}→{to}'] = entry
         flows['day_mean'] = {'day': mean_of, 'corridors': means}
     return flows
+
+
+# The licence of the flows. Physical flows (12.1.G) are on ENTSO-E's "List of data available for free re-use"
+# (version of 18 October 2023, item 18), under CC BY 4.0, but the list leaves out "data provided by
+# interconnectors Interconnexion France-Angleterre (interconnector between France and the United Kingdom) and
+# Nemo Link (interconnector between Belgium and the United Kingdom)". The flow ENTSO-E gives for the whole of
+# France-Great Britain is the sum of IFA, IFA2 and ElecLink (seen on 18 Nov 2026: 3067 MW at most, IFA up to
+# 1019 of it), so it includes IFA's data and is not CC BY 4.0 as a whole. By the rule decided on 15 Nov 2026
+# for ENTSO-E data outside that list, it stays in the file, with its source, and out of everything paid: its
+# two corridors and its net flow say so (`license` source-terms and `license_note`), in the file and in the
+# day means of the archive. The feed publishes no flow of Belgium-Great Britain (Nemo Link).
+NOT_CC_BY_PAIRS = {
+    'FR-GB': ('Not under CC BY 4.0: the flow of the France-Great Britain border includes data provided by the '
+              'interconnector IFA (Interconnexion France-Angleterre), which ENTSO-E\'s list of data available for '
+              'free re-use leaves out. The terms of the source apply.'),
+}
+
+
+def licence_of(frm, to):
+    """What a corridor or a net flow between `frm` and `to` says of its licence: nothing for the flows under
+    CC BY 4.0, `license` and `license_note` for a pair of NOT_CC_BY_PAIRS."""
+    note = NOT_CC_BY_PAIRS.get('-'.join(sorted([frm, to])))
+    return {'license': 'source-terms', 'license_note': note} if note else {}
+
+
+def mark_licences(corridors):
+    """Put the licence of NOT_CC_BY_PAIRS on the corridors of a file (a kept one too). Returns them."""
+    for entry in corridors.values():
+        if isinstance(entry, dict) and entry.get('from') and entry.get('to'):
+            entry.update(licence_of(entry['from'], entry['to']))
+    return corridors
 
 
 def net_flows(corridors):
@@ -1907,6 +1940,7 @@ def net_flows(corridors):
             entry[FETCHED_AT] = fetched_at
             if any(c and c.get(CARRIED_OVER) for c in both):
                 entry[CARRIED_OVER] = True
+        entry.update(licence_of(frm, to))
         net[pair] = entry
     return net
 
@@ -2238,6 +2272,7 @@ def publish(doc, key, path, order, dataset):
     entries, kept, dropped = carry_over.merge(fresh, load_json(path), key, order, doc['updated'], rule)
     doc[key] = entries
     if key == 'corridors':
+        mark_licences(entries)               # a corridor kept from before this rule too
         doc['net'] = net_flows(entries)      # over what the file shows, kept corridors included
     write_json(path, doc, separators=(',', ':'))
     print(f'Saved {name} ({len(entries)} {key}: {len(fresh)} from this run, '

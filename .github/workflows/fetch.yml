@@ -221,6 +221,7 @@ jobs:
           STEP_BALANCING: ${{ steps.balancing.outcome }}
           STEP_OUTAGES: ${{ steps.outages.outcome }}
           STEP_FORECAST: ${{ steps.forecast.outcome }}
+          STEP_TRANSFER_CAPACITY: ${{ steps.transfer_capacity.outcome }}
           STEP_LOW_PRICES: ${{ steps.low_prices.outcome }}
           STEP_OPEN_PRICES: ${{ steps.open_prices.outcome }}
         run: python build_meta.py

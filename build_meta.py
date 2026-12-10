@@ -62,9 +62,10 @@ FILES = (
     'omie-prices', 'forward-curves', 'capacity-installed', 'renewablenodes-capacity',
     'transition', 'datacenters',
 )
-# The other files the site reads (20 Nov 2026), after those of the PHP; and, since 23 Nov 2026, the prices
-# of open sources for the alerts (fetch_open_prices.py).
-MORE_FILES = ('fx-rates', 'low-prices', 'balancing-prices', 'weather', 'open-prices')
+# The other files the site reads (20 Nov 2026), after those of the PHP; since 23 Nov 2026, the prices
+# of open sources for the alerts (fetch_open_prices.py); and since 10 Dec 2026, the day-ahead forecast
+# capacity of the borders (fetch_transfer_capacity.py).
+MORE_FILES = ('fx-rates', 'low-prices', 'balancing-prices', 'weather', 'open-prices', 'transfer-capacity')
 # The datasets kept in one file per zone: data/<name>/index.json and data/<name>/<ZONE>.json.
 ZONED = ('outages', 'forecast')
 
@@ -83,6 +84,9 @@ def describe(name, folder='data'):
     if name == 'cross-border-flows':
         corridors = doc.get('corridors') if isinstance(doc, dict) else None
         info['corridors'] = len(corridors) if isinstance(corridors, (list, dict)) else 0
+    elif name == 'transfer-capacity':
+        corridors = ((doc.get('forecast_capacity') or {}).get('corridors') if isinstance(doc, dict) else None)
+        info['corridors'] = len(corridors) if isinstance(corridors, dict) else 0
     elif name in ('spot-prices', 'generation-mix', 'open-prices'):
         zones = doc.get('zones') if isinstance(doc, dict) else None
         info['zones'] = len(zones) if isinstance(zones, (list, dict)) else 0

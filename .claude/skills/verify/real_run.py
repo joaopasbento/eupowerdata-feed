@@ -130,9 +130,13 @@ def check_flows(doc, broken):
             broken.append(f'{where}: a field is missing')
         elif not isinstance(corridor['values'], list) or not number(corridor['latest'].get('mw')):
             broken.append(f'{where}: latest or values changed shape')
+        elif {corridor['from'], corridor['to']} == {'FR', 'GB'} and corridor.get('license') != 'source-terms':
+            broken.append(f'{where}: it includes IFA\'s data and does not say it is not under CC BY 4.0')
     for pair, net in doc['net'].items():
         if any(field not in net for field in ('from', 'to', 'net_mw', 'data_time', 'fetched_at')):
             broken.append(f'cross-border-flows.json net {pair}: a field is missing')
+        elif pair == 'FR-GB' and net.get('license') != 'source-terms':
+            broken.append('cross-border-flows.json net FR-GB: it includes IFA\'s data and does not say it is not under CC BY 4.0')
         elif f"{net['from']}→{net['to']}" not in doc['corridors'] and f"{net['to']}→{net['from']}" not in doc['corridors']:
             broken.append(f'cross-border-flows.json net {pair}: neither of its corridors is in the file')
 
@@ -300,6 +304,35 @@ def check_forecast_days(doc, path, broken):
         if zone in ('ES', 'PT'):
             said.append(f"{zone} {len(days)} days ({days[0] if days else '-'} to {days[-1] if days else '-'})")
     return f"{len(doc.get('zones') or [])} files of zones, days {first} to {last}; " + '; '.join(said)
+
+
+def check_transfer_capacity(doc, path, broken):
+    """data/transfer-capacity.json (fetch_transfer_capacity.py): block forecast_capacity under CC BY 4.0, with its
+    source and attribution; each corridor with its two zones, its EIC codes and days of whole hours, one MW value
+    (or null) for each period of the day."""
+    if not _blocks(doc, path, {'forecast_capacity': 'cc-by-4.0'}, broken):
+        return 'broken'
+    block = doc['forecast_capacity']
+    corridors = block.get('corridors')
+    if not block.get('source') or not block.get('attribution') or not isinstance(corridors, dict) or not corridors:
+        broken.append(f'{path}: no source, attribution or corridors in forecast_capacity')
+        return 'broken'
+    days_of = set()
+    for name, corridor in corridors.items():
+        where = f'{path} {name}'
+        if (not isinstance(corridor, dict) or f"{corridor.get('from')}→{corridor.get('to')}" != name
+                or not corridor.get('out_domain') or not corridor.get('in_domain')
+                or not isinstance(corridor.get('days'), dict)):
+            broken.append(f'{where}: from, to, its EIC codes or its days are missing')
+            continue
+        for day, values in corridor['days'].items():
+            step = values.get('step_minutes') if isinstance(values, dict) else None
+            mw = values.get('mw') if isinstance(values, dict) else None
+            if (not isinstance(step, int) or step <= 0 or not values.get('start') or not isinstance(mw, list)
+                    or not mw or not all(v is None or number(v) for v in mw)):
+                broken.append(f'{where} {day}: start, step_minutes or mw changed shape')
+            days_of.add(day)
+    return f"{len(corridors)} corridors, days {', '.join(sorted(days_of)) or '-'}"
 
 
 def check_low_prices(doc, path, broken):
@@ -541,8 +574,10 @@ NEWER = {
     'data/forecast/index.json': check_forecast_days,
     'data/low-prices.json': check_low_prices,
     'data/open-prices.json': check_open_prices,
+    'data/transfer-capacity.json': check_transfer_capacity,
 }
-NEWER_STEPS = ('Balancing prices', 'Outages of power plants', 'Forecast error', 'Negative, zero and low prices',
+NEWER_STEPS = ('Balancing prices', 'Outages of power plants', 'Forecast error', 'Forecast capacity of the borders',
+               'Negative, zero and low prices',
                'Open-source day-ahead prices', 'Commit and push the newer datasets')
 CADENCE_MINUTES = 15
 
