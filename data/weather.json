@@ -29,11 +29,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T18:00",
-        "temperature_2m": 13.6,
-        "wind_speed_10m": 6.1,
-        "weather_code": 1,
-        "symbol_code": "fair_night"
+        "time": "2026-12-11T19:00",
+        "temperature_2m": 12.9,
+        "wind_speed_10m": 7.6,
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -65,8 +65,8 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 7.3,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 6.5,
         "wind_speed_10m": 5.4,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
@@ -101,11 +101,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 2.1,
-        "wind_speed_10m": 15.8,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 2.0,
+        "wind_speed_10m": 17.6,
+        "weather_code": 3,
+        "symbol_code": "cloudy"
       },
       "daily_units": {
         "time": "iso8601",
@@ -137,11 +137,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 6.8,
-        "wind_speed_10m": 11.2,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 5.2,
+        "wind_speed_10m": 8.6,
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -173,9 +173,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 9.9,
-        "wind_speed_10m": 9.0,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 9.5,
+        "wind_speed_10m": 10.8,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
       },
@@ -209,9 +209,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 5.7,
-        "wind_speed_10m": 18.4,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 5.4,
+        "wind_speed_10m": 15.8,
         "weather_code": 1,
         "symbol_code": "fair_night"
       },
@@ -245,9 +245,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 5.0,
-        "wind_speed_10m": 13.7,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 4.9,
+        "wind_speed_10m": 13.3,
         "weather_code": 80,
         "symbol_code": "lightrainshowers_night"
       },
@@ -281,11 +281,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 2.2,
-        "wind_speed_10m": 23.0,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 2.0,
+        "wind_speed_10m": 27.4,
+        "weather_code": 83,
+        "symbol_code": "lightsleetshowers_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -317,11 +317,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 2.9,
-        "wind_speed_10m": 9.7,
-        "weather_code": 61,
-        "symbol_code": "lightrain"
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 2.0,
+        "wind_speed_10m": 10.8,
+        "weather_code": 80,
+        "symbol_code": "lightrainshowers_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -353,9 +353,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 0.7,
-        "wind_speed_10m": 18.7,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 0.6,
+        "wind_speed_10m": 18.4,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -389,9 +389,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": -1.9,
-        "wind_speed_10m": 6.8,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": -2.3,
+        "wind_speed_10m": 3.2,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
       },
@@ -425,8 +425,8 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 0.0,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 0.2,
         "wind_speed_10m": 25.9,
         "weather_code": 3,
         "symbol_code": "cloudy"
@@ -461,11 +461,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 0.5,
-        "wind_speed_10m": 13.3,
-        "weather_code": 1,
-        "symbol_code": "fair_night"
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 0.4,
+        "wind_speed_10m": 12.2,
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -497,9 +497,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T20:00",
-        "temperature_2m": -1.7,
-        "wind_speed_10m": 26.6,
+        "time": "2026-12-11T21:00",
+        "temperature_2m": -2.1,
+        "wind_speed_10m": 25.6,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -533,9 +533,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T20:00",
-        "temperature_2m": 11.6,
-        "wind_speed_10m": 7.9,
+        "time": "2026-12-11T21:00",
+        "temperature_2m": 11.4,
+        "wind_speed_10m": 4.7,
         "weather_code": 2,
         "symbol_code": "partlycloudy_night"
       },
@@ -569,11 +569,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T18:00",
+        "time": "2026-12-11T19:00",
         "temperature_2m": 5.1,
-        "wind_speed_10m": 4.3,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "wind_speed_10m": 5.4,
+        "weather_code": 3,
+        "symbol_code": "cloudy"
       },
       "daily_units": {
         "time": "iso8601",
@@ -605,11 +605,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T18:00",
-        "temperature_2m": 2.7,
+        "time": "2026-12-11T19:00",
+        "temperature_2m": 2.2,
         "wind_speed_10m": 5.0,
-        "weather_code": 1,
-        "symbol_code": "fair_night"
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -641,9 +641,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T20:00",
-        "temperature_2m": 2.3,
-        "wind_speed_10m": 9.7,
+        "time": "2026-12-11T21:00",
+        "temperature_2m": 2.6,
+        "wind_speed_10m": 9.0,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -677,11 +677,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T20:00",
-        "temperature_2m": 2.0,
-        "wind_speed_10m": 15.1,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-11T21:00",
+        "temperature_2m": 1.6,
+        "wind_speed_10m": 12.2,
+        "weather_code": 83,
+        "symbol_code": "lightsleetshowers_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -713,9 +713,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 0.6,
-        "wind_speed_10m": 17.6,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 0.3,
+        "wind_speed_10m": 14.0,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
       },
@@ -749,11 +749,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-11T19:00",
-        "temperature_2m": 1.2,
+        "time": "2026-12-11T20:00",
+        "temperature_2m": 1.1,
         "wind_speed_10m": 21.2,
-        "weather_code": 86,
-        "symbol_code": "snowshowers_night"
+        "weather_code": 2,
+        "symbol_code": "partlycloudy_night"
       },
       "daily_units": {
         "time": "iso8601",
