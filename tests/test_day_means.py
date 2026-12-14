@@ -195,5 +195,123 @@ class RewritingTheArchive(TheFileOfTheDayBefore):
         self.assertEqual(ba.means_to_do(ba.FLOW_FILES, 'corridors', date(2026, 12, 9)), {})
 
 
+
+class APartThatDoesNotCome(TheFileOfTheDayBefore):
+    """--rewrite-day-means when ENTSO-E does not give a part of a zone or of a
+    corridor, even asked again and in halves: the files of its days stay as
+    they were, the other days of the year are written and published, and the
+    next run asks only for the days left."""
+
+    DAYS = ('2024-01-10', '2024-03-05', '2024-03-20', '2024-07-10', '2024-07-15', '2024-11-20')
+    OLD_ZONE = {'mix': {'Fossil Gas': 50.0}, 'total_mw': 50.0, 'renewable_pct': 0}
+
+    def setUp(self):
+        super().setUp()
+        self.failing = {}           # (documentType, out_Domain or None, in_Domain): (first, last) of the days it fails
+        self.asked = []
+        for day in self.DAYS:
+            self.write(f'generation-mix-{day}.json', {'updated': 'x', 'date': day, 'zones': {'PT': self.OLD_ZONE}})
+            self.write(f'cross-border-flows-{day}.json', {'updated': 'x', 'net': {}, 'corridors': {
+                name: {'from': name[:2], 'to': name[-2:], 'latest': {'time': '23:00', 'mw': 1}, 'values': []}
+                for name in ('PT→ES', 'ES→PT')}})
+
+    def answer(self, url):
+        """Portugal generates 1000 of gas by the hour, sends 300 to Spain and gets 100 back; the requests of
+        `failing` that take in one of its days get HTTP 599, however often they are made."""
+        query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+        start, end = (at(f"{query[k][:4]}-{query[k][4:6]}-{query[k][6:8]} {query[k][8:10]}:00:00")
+                      for k in ('periodStart', 'periodEnd'))
+        self.asked.append((query['documentType'], query.get('out_Domain'), query['in_Domain'], start, end))
+        for (kind, out, into), (first, last) in self.failing.items():
+            if (query['documentType'], query.get('out_Domain'), query['in_Domain']) == (kind, out, into) and \
+                    start.date() <= date.fromisoformat(last) and end.date() > date.fromisoformat(first):
+                return None, 'HTTP 599'
+        hours = int((end - start) / timedelta(hours=1))
+        if query['documentType'] == 'A75' and query['in_Domain'] == fe.GEN_ZONES['PT']:
+            return document(series(start, [1000.0] * hours, psr='B04')), None
+        if query['documentType'] == 'A11':
+            pair = (query['out_Domain'], query['in_Domain'])
+            for frm, to, mw in (('PT', 'ES', 300.0), ('ES', 'PT', 100.0)):
+                if pair == (fe.LINK_ZONES[frm], fe.LINK_ZONES[to]):
+                    return document(series(start, [mw] * hours), ns=FLOW_NS), None
+        return NO_DATA, None
+
+    def run_rewrite(self):
+        published, log = [], io.StringIO()
+        self.asked = []
+        with contextlib.redirect_stdout(log):
+            code = ba.rewrite_day_means('https://entsoe.test/api', ask=self.answer, sleep=lambda s: None,
+                                        commit=published.append, today=date(2026, 12, 14))
+        return code, published, log.getvalue()
+
+    def raw(self, name):
+        with open(f'data/archive/{name}', 'rb') as f:
+            return f.read()
+
+    def flow_fails(self, frm, to, first, last):
+        self.failing[('A11', fe.LINK_ZONES[frm], fe.LINK_ZONES[to])] = (first, last)
+
+    def test_a_corridor_leaves_only_the_days_of_its_part(self):
+        self.flow_fails('PT', 'ES', '2024-07-02', '2024-07-23')
+        before = {day: self.raw(f'cross-border-flows-{day}.json') for day in self.DAYS}
+        code, published, log = self.run_rewrite()
+
+        self.assertEqual(code, 1)                                             # a failure, as before
+        left = [day for day in self.DAYS if self.raw(f'cross-border-flows-{day}.json') == before[day]]
+        self.assertEqual(left, ['2024-07-10', '2024-07-15'])                  # all of each file, as it was
+        for day in ('2024-01-10', '2024-03-05', '2024-11-20'):
+            doc = self.read(f'cross-border-flows-{day}.json')
+            self.assertEqual(doc['corridors']['PT→ES']['period'], 'day_mean', day)
+            self.assertEqual(doc['corridors']['ES→PT']['latest']['mw'], 100, day)
+        self.assertIn('Put the flows of 2024 in the archive as the mean of each day (4 days, 2 left for the next run)',
+                      published)
+        self.assertIn('Put the generation of 2024 in the archive as the mean of each day (6 days)', published)
+        self.assertIn('flows of 2024: 2 days left as they were, for the next run:', log)
+        self.assertRegex(log, r'PT→ES 2024-0[67]-\d\d to 2024-0[78]-\d\d: HTTP 599')
+        self.assertIn("Left alone: [(2024, 'flows', '2 days')]", log)
+        self.assertEqual(set(ba.means_to_do(ba.FLOW_FILES, 'corridors', date(2026, 12, 14))),
+                         {date(2024, 7, 10), date(2024, 7, 15)})
+
+        # The next run, with ENTSO-E answering, asks only for those days and writes them.
+        self.failing = {}
+        code, published, _log = self.run_rewrite()
+        self.assertEqual(code, 0)
+        self.assertEqual(published, ['Put the flows of 2024 in the archive as the mean of each day (2 days)'])
+        flow_periods = {(start.date(), end.date()) for kind, _o, _i, start, end in self.asked if kind == 'A11'}
+        self.assertEqual(flow_periods, {(date(2024, 7, 8), date(2024, 7, 16))})    # a day more on each side
+        self.assertNotIn('A75', {kind for kind, *_ in self.asked})
+        self.assertEqual(self.read('cross-border-flows-2024-07-10.json')['corridors']['PT→ES']['period'], 'day_mean')
+
+    def test_a_zone_of_the_generation_the_same(self):
+        self.failing[('A75', None, fe.GEN_ZONES['PT'])] = ('2024-03-01', '2024-03-06')     # in the month asked for 18 Feb to 8 Mar
+        before = self.raw('generation-mix-2024-03-05.json')
+        code, published, log = self.run_rewrite()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.raw('generation-mix-2024-03-05.json'), before)
+        for day in ('2024-01-10', '2024-03-20', '2024-07-10', '2024-11-20'):
+            self.assertEqual(self.read(f'generation-mix-{day}.json')['zones']['PT']['period'], 'day_mean', day)
+        self.assertIn('generation of 2024: 1 days left as they were, for the next run:', log)
+        self.assertIn('Put the flows of 2024 in the archive as the mean of each day (6 days)', published)
+        self.assertEqual(set(ba.means_to_do(ba.GENERATION_FILES, 'zones', date(2026, 12, 14))), {date(2024, 3, 5)})
+
+    def test_two_parts_in_different_corridors(self):
+        self.flow_fails('PT', 'ES', '2024-07-02', '2024-07-23')
+        self.flow_fails('ES', 'PT', '2024-03-15', '2024-03-25')
+        before = {day: self.raw(f'cross-border-flows-{day}.json') for day in self.DAYS}
+        code, published, log = self.run_rewrite()
+        self.assertEqual(code, 1)
+        left = [day for day in self.DAYS if self.raw(f'cross-border-flows-{day}.json') == before[day]]
+        self.assertEqual(left, ['2024-03-20', '2024-07-10', '2024-07-15'])
+        self.assertIn('Put the flows of 2024 in the archive as the mean of each day (3 days, 3 left for the next run)',
+                      published)
+        self.assertRegex(log, r'ES→PT 2024-03-\d\d to 2024-0[34]-\d\d: HTTP 599')
+        self.assertRegex(log, r'PT→ES 2024-0[67]-\d\d to 2024-0[78]-\d\d: HTTP 599')
+
+    def test_the_other_rewrites_still_stop_at_a_part_that_does_not_come(self):
+        with self.assertRaises(ba.RewriteFailed):
+            ba.ask_span('https://entsoe.test/api', {}, 'PT', date(2024, 7, 1), date(2024, 7, 20), lambda *a: {},
+                        True, ask=lambda url: (None, 'HTTP 599'), sleep=lambda s: None)
+
+
 if __name__ == '__main__':
     unittest.main()

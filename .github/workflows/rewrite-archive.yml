@@ -6,7 +6,12 @@ name: Rewrite parts of the archive
 #                      mean of the delivery day, not its last instant: see
 #                      "The means of a day in the archive" in
 #                      backfill_archive.py. The years are done from the most
-#                      recent.
+#                      recent. A part of a zone or corridor that ENTSO-E does
+#                      not give, even asked again and in halves, leaves the
+#                      files of its days as they were; the other days of the
+#                      year are written and published, the log says which days
+#                      were left and why, and the run ends in failure. Started
+#                      again, it does only the days left.
 #   italy-generation   Italy's generation by the country, not the North zone,
 #                      in the days before 18 Nov 2026: see "Italy's generation
 #                      in the archive" in backfill_archive.py.

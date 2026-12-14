@@ -213,11 +213,13 @@ def _ask(url):
     return fe._get(url, socket_timeout=120, max_s=300)
 
 
-def ask_span(base, params, label, first, last, read, expected, ask=_ask, sleep=time.sleep):
+def ask_span(base, params, label, first, last, read, expected, ask=_ask, sleep=time.sleep, missing=None):
     """What ENTSO-E has of the days `first` to `last`, as a {day: ...} that
     `read(answer, first, last)` makes of an answer: from one request or, when
     that fails, from the requests for its two halves, down to a month. Raises
-    RewriteFailed when a part of it cannot be had.
+    RewriteFailed when a part of it cannot be had; or, with `missing` (a list),
+    puts (first, last, reason) of that part in it and goes on with the rest,
+    the days of the part left out of what it returns.
 
     `params` are those of the request but for its period, which is the days
     asked for and one more on each side. A request that fails is repeated; a
@@ -246,11 +248,15 @@ def ask_span(base, params, label, first, last, read, expected, ask=_ask, sleep=t
             return found
         reason = 'nothing in the answer, where there should be something'
     if span <= SMALLEST_SPAN:
-        raise RewriteFailed(f'{label} {first} to {last}: {reason}')
+        if missing is None:
+            raise RewriteFailed(f'{label} {first} to {last}: {reason}')
+        print(f'    {label} {first} to {last}: {reason} - its days are left for the next run')
+        missing.append((first, last, reason))
+        return {}
     print(f'    {label} {first} to {last}: {reason} - asking for its two halves')
     middle = first + timedelta(days=span // 2 - 1)
-    found = ask_span(base, params, label, first, middle, read, expected, ask, sleep)
-    found.update(ask_span(base, params, label, middle + timedelta(days=1), last, read, expected, ask, sleep))
+    found = ask_span(base, params, label, first, middle, read, expected, ask, sleep, missing)
+    found.update(ask_span(base, params, label, middle + timedelta(days=1), last, read, expected, ask, sleep, missing))
     return found
 
 
@@ -536,9 +542,15 @@ def rewrite_italy_generation(base, years=None, ask=_ask, sleep=time.sleep, commi
 #     the file's place; one ENTSO-E has no data for on that day leaves the file
 #     (its old value was not of that day either). A zone that does not come
 #     from ENTSO-E stays as it is.
-#   - A request that fails is repeated and then asked in halves. If a part of
-#     a year cannot be had, no file of that dataset and year is written and
-#     the run ends in failure, to be started again.
+#   - A request that fails is repeated and then asked in halves, down to a
+#     month. A part that still cannot be had (since 14 Dec 2026) does not cost
+#     the rest of the year: the files of its days are left exactly as they
+#     were, so that no file mixes means with instants, and the other days of
+#     the year are written and published. The log says, for each dataset and
+#     year, which days were left and why, and the run ends in failure (exit
+#     code 1); started again, it finds only those days still to be done.
+#     Until then, one part lost cost the whole dataset of that year (on 10 Dec
+#     2026, the flows of 2024 after nearly two hours of requests).
 
 FLOW_FILES = 'data/archive/cross-border-flows-{day}.json'
 MEAN_SAMPLE = ('PT', 'ES', 'DE')            # zones shown, before and after, in the log of each year
@@ -576,23 +588,35 @@ def _generation_codes():
     return [code for code in fe.GEN_COUNTRIES + ['NO1', 'NO2', 'SE1', 'SE3', 'DK1', 'DK2'] if fe.ZONES.get(code, '')]
 
 
-def generation_means_of_span(base, code, days, first, last, expected, ask=_ask, sleep=time.sleep):
+def generation_means_of_span(base, code, days, first, last, expected, ask=_ask, sleep=time.sleep, missing=None):
     """{day: means} of a zone (fetch_entsoe.generation_means) for the days of
-    `days` between `first` and `last`."""
+    `days` between `first` and `last`; the parts that could not be had in
+    `missing`, when it is given (see ask_span)."""
     def read(text, first, last):
         return fe.generation_means(fe.read_series(text), [day for day in days if first <= day <= last])
 
     return ask_span(base, {'documentType': 'A75', 'processType': 'A16', 'in_Domain': fe.GEN_ZONES[code]},
-                    code, first, last, read, expected, ask, sleep)
+                    code, first, last, read, expected, ask, sleep, missing)
 
 
-def flow_intervals_of_span(base, link, days, first, last, expected, ask=_ask, sleep=time.sleep):
+def flow_intervals_of_span(base, link, days, first, last, expected, ask=_ask, sleep=time.sleep, missing=None):
     """{day: [(start, length, MW)]} of a link (fetch_entsoe.flow_intervals)."""
     def read(text, first, last):
         return fe.flow_intervals(fe.read_series(text), [day for day in days if first <= day <= last])
 
     params = {'documentType': 'A11', 'in_Domain': fe.LINK_ZONES[link[1]], 'out_Domain': fe.LINK_ZONES[link[0]]}
-    return ask_span(base, params, f'{link[0]}→{link[1]}', first, last, read, expected, ask, sleep)
+    return ask_span(base, params, f'{link[0]}→{link[1]}', first, last, read, expected, ask, sleep, missing)
+
+
+def _days_left(parts, days):
+    """{day: [(name, first, last, reason)]} of the days of `days` that a part
+    in `parts` ([(name, first, last, reason)]) could not be had for."""
+    left = {}
+    for name, first, last, reason in parts:
+        for day in days:
+            if first <= day <= last:
+                left.setdefault(day, []).append((name, first, last, reason))
+    return left
 
 
 def _sample(zones):
@@ -616,18 +640,25 @@ def _rewrite(path, old, key, entries, now):
 
 def rewrite_generation_year(base, year, waiting, ask=_ask, sleep=time.sleep):
     """The generation files of a year in `waiting` ({day: document}), as day
-    means. Returns (files written, {zone: days it left}) or raises RewriteFailed."""
+    means. Returns (files written, {zone: days it left}, {day: why it was
+    not written}): a day a part of a zone could not be had for keeps its file
+    as it was, for the next run (see _days_left)."""
     days = sorted(day for day in waiting if day.year == year)
     if not days:
-        return 0, {}
+        return 0, {}, {}
     parent = {zone: country for country, zones in fe.CONSOLIDATE.items() for zone in zones}
-    found = {}
+    found, lost = {}, []
     for code in _generation_codes():
         name = parent.get(code, code)
         expected = any(name in (waiting[day].get('zones') or {}) for day in days)
         started = time.monotonic()
-        found[code] = generation_means_of_span(base, code, days, days[0], days[-1], expected, ask, sleep)
-        print(f'  generation {code}: {len(found[code])} days [{time.monotonic() - started:.0f}s]')
+        missing = []
+        found[code] = generation_means_of_span(base, code, days, days[0], days[-1], expected, ask, sleep, missing)
+        lost += [(code, first, last, reason) for first, last, reason in missing]
+        print(f'  generation {code}: {len(found[code])} days [{time.monotonic() - started:.0f}s]'
+              + (f', {sum((last - first).days + 1 for first, last, _ in missing)} days not had' if missing else ''))
+    not_written = _days_left(lost, days)
+    days = [day for day in days if day not in not_written]
     now = datetime.now(timezone.utc).isoformat()
     left = {}
     for n, day in enumerate(days):
@@ -636,15 +667,16 @@ def rewrite_generation_year(base, year, waiting, ask=_ask, sleep=time.sleep):
             print(f'  {day}: before {_sample(waiting[day].get("zones"))}; the mean {_sample(zones)}')
         for name in _rewrite(GENERATION_FILES.format(day=day.isoformat()), waiting[day], 'zones', zones, now):
             left.setdefault(name, []).append(day)
-    return len(days), left
+    return len(days), left, not_written
 
 
 def rewrite_flow_year(base, year, waiting, ask=_ask, sleep=time.sleep):
     """The flow files of a year in `waiting`, as day means (see rewrite_generation_year)."""
     days = sorted(day for day in waiting if day.year == year)
     if not days:
-        return 0, {}
+        return 0, {}, {}
     by_day = {day: {} for day in days}
+    lost = []
     now = datetime.now(timezone.utc).isoformat()
     for frm, to in fe.FLOW_CORRIDORS:
         links = fe.flow_links(frm, to)
@@ -653,25 +685,32 @@ def rewrite_flow_year(base, year, waiting, ask=_ask, sleep=time.sleep):
         name = f'{frm}→{to}'
         expected = any(name in (waiting[day].get('corridors') or {}) for day in days)
         started = time.monotonic()
-        parts = [flow_intervals_of_span(base, link, days, days[0], days[-1], expected, ask, sleep) for link in links]
+        missing = []
+        parts = [flow_intervals_of_span(base, link, days, days[0], days[-1], expected, ask, sleep, missing)
+                 for link in links]
+        lost += [(name, first, last, reason) for first, last, reason in missing]
         count = 0
         for day in days:
             entry = fe.corridor_mean([part.get(day) for part in parts], frm, to, now)
             if entry:
                 by_day[day][name] = entry
                 count += 1
-        print(f'  flows {name}: {count} days [{time.monotonic() - started:.0f}s]')
+        print(f'  flows {name}: {count} days [{time.monotonic() - started:.0f}s]'
+              + (f', {sum((last - first).days + 1 for first, last, _ in missing)} days not had' if missing else ''))
+    not_written = _days_left(lost, days)
+    days = [day for day in days if day not in not_written]
     left = {}
     for day in days:
         for name in _rewrite(FLOW_FILES.format(day=day.isoformat()), waiting[day], 'corridors', by_day[day], now):
             left.setdefault(name, []).append(day)
-    return len(days), left
+    return len(days), left, not_written
 
 
 def rewrite_day_means(base, years=None, ask=_ask, sleep=time.sleep, commit=None, today=None):
     """Put the generation and flow files of the archive in the shape of the
     means of a day, a year at a time, from the most recent. Returns the exit
-    code: 0, or 1 when a year could not be had or published."""
+    code: 0, or 1 when days of a year were left for the next run (a part
+    ENTSO-E did not give) or a year could not be published."""
     work = (('generation', GENERATION_FILES, 'zones', rewrite_generation_year),
             ('flows', FLOW_FILES, 'corridors', rewrite_flow_year))
     waiting = {label: means_to_do(pattern, key, today) for label, pattern, key, _do in work}
@@ -686,18 +725,25 @@ def rewrite_day_means(base, years=None, ask=_ask, sleep=time.sleep, commit=None,
         print(f'\n{year}')
         for label, _pattern, _key, do in work:
             try:
-                written, left = do(base, year, waiting[label], ask, sleep)
+                written, left, not_written = do(base, year, waiting[label], ask, sleep)
             except RewriteFailed as e:
                 print(f'  {label} of {year} NOT rewritten: {e}')
                 failed.append((year, label))
                 continue
+            if not_written:
+                print(f'  {label} of {year}: {len(not_written)} days left as they were, for the next run:')
+                parts = sorted({part for why in not_written.values() for part in why}, key=lambda p: (p[1], p[0]))
+                for name, first, last, reason in parts:
+                    print(f'    {name} {first} to {last}: {reason}')
+                failed.append((year, label, f'{len(not_written)} days'))
             if not written:
                 continue
             print(f'  {label} of {year}: {written} files rewritten')
             for name, days in sorted(left.items()):
                 print(f'    {name} left {len(days)} days (no data at ENTSO-E): {days[0]} to {days[-1]}')
+            later = f', {len(not_written)} left for the next run' if not_written else ''
             if commit and commit(f'Put the {label} of {year} in the archive as the mean of each day '
-                                 f'({written} days)') is False:
+                                 f'({written} days{later})') is False:
                 print(f'  {label} of {year}: written here but NOT published')
                 failed.append((year, label))
         print(f'{year} took {(time.monotonic() - started) / 60:.0f} min')
