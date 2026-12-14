@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14T16:15:45+00:00",
+  "last_update": "2026-12-14T16:30:30+00:00",
   "trigger": "feed_workflow_dispatch",
   "datasets": {
     "spot-prices": {
@@ -16,8 +16,8 @@
     },
     "cross-border-flows": {
       "exists": true,
-      "updated": "2026-12-14T15:54:26.898152+00:00",
-      "size": 79577,
+      "updated": "2026-12-14T16:25:12.434146+00:00",
+      "size": 81522,
       "corridors": 92
     },
     "ren-generation": {
@@ -32,12 +32,12 @@
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-14T16:13:10+00:00",
+      "updated": "2026-12-14T16:27:59+00:00",
       "size": 20310
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-14T16:08:05.834168+00:00",
+      "updated": "2026-12-14T16:23:04.206894+00:00",
       "size": 24853
     },
     "capacity-installed": {
@@ -47,7 +47,7 @@
     },
     "renewablenodes-capacity": {
       "exists": true,
-      "updated": "2026-12-14T04:25:06+00:00",
+      "updated": "2026-12-14T16:28:00+00:00",
       "size": 17612
     },
     "transition": {
@@ -72,8 +72,8 @@
     },
     "balancing-prices": {
       "exists": true,
-      "updated": "2026-12-14T15:56:06+00:00",
-      "size": 243405
+      "updated": "2026-12-14T16:28:03+00:00",
+      "size": 243443
     },
     "weather": {
       "exists": true,
@@ -82,7 +82,7 @@
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-14T16:15:29+00:00",
+      "updated": "2026-12-14T16:30:19+00:00",
       "size": 31528,
       "zones": 18
     },
@@ -94,29 +94,29 @@
     },
     "outages": {
       "exists": true,
-      "updated": "2026-12-14T15:56:32+00:00",
+      "updated": "2026-12-14T16:28:23+00:00",
       "zones": 35,
-      "size": 681484
+      "size": 682424
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-14T16:15:23+00:00",
+      "updated": "2026-12-14T16:29:51+00:00",
       "zones": 30,
-      "size": 1207900
+      "size": 1207860
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/49330687403",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/49333965520",
   "steps": {
-    "balancing": "failure",
+    "balancing": "success",
     "capacity": "success",
     "commit": "success",
     "entsoe": "success",
-    "forecast": "failure",
+    "forecast": "success",
     "gb": "success",
     "low_prices": "success",
     "omie": "success",
     "open_prices": "success",
-    "outages": "failure",
+    "outages": "success",
     "ree": "success",
     "ren": "success",
     "transfer_capacity": "success",
