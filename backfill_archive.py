@@ -536,8 +536,10 @@ def rewrite_italy_generation(base, years=None, ask=_ask, sleep=time.sleep, commi
 #
 #   - Only the files that still have a zone or corridor of ENTSO-E without
 #     `period` "day_mean" are rewritten, so a second run takes up where the
-#     first left off. The day before the one in course is left to the regular
-#     runs, which work out its mean in the first hours of the day.
+#     first left off. The two days before the one in course are left to the
+#     regular runs, which work out their means in the first hours of the day
+#     and complete those ENTSO-E publishes late (since 14 Dec 2026; until then
+#     only the day before was left to them).
 #   - Every zone and corridor of ENTSO-E is worked out again and written in
 #     the file's place; one ENTSO-E has no data for on that day leaves the file
 #     (its old value was not of that day either). A zone that does not come
@@ -563,7 +565,10 @@ def _is_mean(entry):
 def means_to_do(pattern, key, today=None):
     """{day: document} of the files of a dataset (pattern GENERATION_FILES or
     FLOW_FILES, key 'zones' or 'corridors') that still have an entry of
-    ENTSO-E that is not a day mean, up to two days before the day in course."""
+    ENTSO-E that is not a day mean, up to three days before the day in course:
+    the two days before it are the regular runs' (fetch_entsoe.LATE_MEANS_DAYS),
+    which complete the means ENTSO-E publishes late, so that this rewrite and
+    those runs never write the same file at the same time."""
     today = today or fe.carry_over.delivery_day(datetime.now(timezone.utc))
     prefix = os.path.basename(pattern).split('{')[0]
     found = {}
@@ -574,7 +579,7 @@ def means_to_do(pattern, key, today=None):
                 doc = json.load(f)
         except (OSError, ValueError):
             continue
-        if day >= today - timedelta(days=1):
+        if day >= today - timedelta(days=fe.LATE_MEANS_DAYS):
             continue
         entries = doc.get(key) if isinstance(doc, dict) else None
         if isinstance(entries, dict) and any(not _is_mean(entry) for name, entry in entries.items()

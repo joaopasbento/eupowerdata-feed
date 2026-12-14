@@ -56,7 +56,7 @@ class Feed(unittest.TestCase):
         os.makedirs('data')
 
     def entsoe(self, when, prices=None, generation=None, flows=None, endpoint='https://entsoe.test/api',
-               probe=None, energinet=None):
+               probe=None, energinet=None, late=None):
         """One run of fetch_entsoe.py at `when`. ENTSO-E answers only for what
         is given: prices {zone: EUR/MWh}, generation {zone: MW}, flows
         {(from, to): MW}. Returns (exit code, log).
@@ -85,6 +85,7 @@ class Feed(unittest.TestCase):
             'Prices': {zone: answer(price_answer, spec) for zone, spec in (prices or {}).items()},
             'Generation': {zone: answer(generation_answer, spec) for zone, spec in (generation or {}).items()},
             'Flow': {pair: answer(flow_answer, spec) for pair, spec in (flows or {}).items()},
+            'Late means': dict(late or {}),          # {code: XML}: the means of the days ENTSO-E publishes late
         }
         self.asked, self.deadlines = {}, {}
 

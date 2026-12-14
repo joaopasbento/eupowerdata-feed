@@ -1301,6 +1301,104 @@ def archive_day_means(dataset, day, means, now):
     return changed
 
 
+# --- The means of the days ENTSO-E publishes late ---
+#
+# The runs work out the mean of the day before in its first MEAN_HOURS. Some
+# zones are published later: ENTSO-E has Albania's day only at about noon of
+# the next one (North Macedonia's too, until it stopped on 11 Dec 2026), and
+# Bulgaria's last hours of a day later than the others. Their file of the
+# archive was left with an instant of the day before, or a mean of part of the
+# day. So, once an hour at most (LATE_MEANS_EVERY, less ENERGINET_SLACK), a run
+# asks again for each zone that does not have the complete mean of the day in
+# the file of one of the two days before the one in course (the day before
+# only once its MEAN_HOURS are over), one request a zone for the days it
+# lacks; and writes the means it gets, as the runs of the first hours do.
+#   - A mean is complete when it reaches the last hour of the day (its
+#     data_time is no earlier than an hour before the day ends).
+#   - A day is given up at the end of the second day after it: from then on it
+#     belongs to `backfill_archive.py --rewrite-day-means`, which leaves the
+#     same two days alone (means_to_do), so the two never write the same file.
+#   - A country taken from Energinet is not asked of ENTSO-E, which has nothing
+#     for it. The flows have no corridor in this case (seen on 14 Dec 2026).
+# When it last asked is kept in status.json, block `late_means` (LATE_MEANS_STATE).
+LATE_MEANS_EVERY = timedelta(hours=1)
+LATE_MEANS_DAYS = 2
+LATE_MEANS_STATE = 'late_means'
+
+
+def late_mean_days(now):
+    """The delivery days whose means a run at `now` may complete: the two before
+    the day in course, the day before only after the first MEAN_HOURS."""
+    today = carry_over.delivery_day(now)
+    days = [today - timedelta(days=n) for n in range(LATE_MEANS_DAYS, 0, -1)]
+    if mean_day(now) is not None:
+        days.remove(today - timedelta(days=1))      # the runs of the first hours are working it out
+    return days
+
+
+def mean_is_complete(entry, day):
+    """Whether a zone of a file of the archive has the mean of all of `day`."""
+    if not isinstance(entry, dict) or entry.get('period') != DAY_MEAN:
+        return False
+    last = carry_over.parse_time(entry.get(DATA_TIME))
+    return last is not None and last >= carry_over.day_bounds(day)[1] - timedelta(hours=1)
+
+
+def late_mean_codes(days):
+    """{code: [days]} of the zones to ask for again: the codes of each country
+    of the feed whose mean is not complete in the file of a day of `days`."""
+    codes = [code for code in GEN_COUNTRIES + ['NO1', 'NO2', 'SE1', 'SE3', 'DK1', 'DK2'] if ZONES.get(code, '')]
+    parent = {zone: country for country, zones in CONSOLIDATE.items() for zone in zones}
+    wanted = {}
+    for day in days:
+        zones = (load_json(f'data/archive/generation-mix-{day.isoformat()}.json') or {}).get('zones') or {}
+        for code in codes:
+            name = parent.get(code, code)
+            entry = zones.get(name)
+            if name in ELEXON_ZONES or mean_is_complete(entry, day):
+                continue
+            if isinstance(entry, dict) and entry.get('attribution'):
+                continue                         # from Energinet: ENTSO-E has nothing for it
+            wanted.setdefault(code, []).append(day)
+    return wanted
+
+
+def complete_late_means(base, now, state, deadline):
+    """Ask again for the zones whose mean of one of the two days before is not
+    complete, and write what comes. Returns the `late_means` block for
+    status.json (`state` as it was when it is not time to ask)."""
+    after = carry_over.parse_time((state or {}).get('next_request'))
+    if after is not None and now < after:
+        print(f'Late means: not asked before {after:%H:%M} UTC (once an hour)')
+        return state
+    wanted = late_mean_codes(late_mean_days(now))
+    state = {'asked_at': now.isoformat(), 'zones': sorted(wanted),
+             'next_request': (now + LATE_MEANS_EVERY - ENERGINET_SLACK).isoformat()}
+    if not wanted:
+        print('Late means: every zone has the complete mean of the two days before')
+        return state
+    print(f"Late means: asking again for {', '.join(f'{c} ({len(d)} days)' for c, d in wanted.items())}")
+    jobs = []
+    for code, days in wanted.items():
+        params = urllib.parse.urlencode({
+            'securityToken': API_KEY, 'documentType': 'A75', 'processType': 'A16', 'in_Domain': GEN_ZONES[code],
+            'periodStart': carry_over.day_bounds(min(days))[0].strftime('%Y%m%d%H%M'),
+            'periodEnd': carry_over.day_bounds(max(days))[1].strftime('%Y%m%d%H%M'),
+        })
+        jobs.append((code, code, f'{base}?{params}'))
+    fetched = fetch_all('Late means', jobs,
+                        lambda text: generation_means(read_series(text), late_mean_days(now)) or None,
+                        lambda found: ', '.join(f"{day:%d %b} {m['intervals']} intervals" for day, m in sorted(found.items())),
+                        deadline)
+    fetched_at = utcnow().isoformat()
+    for day in late_mean_days(now):
+        found = {code: by_day for code, by_day in fetched.items() if day in by_day and day in wanted[code]}
+        zones = zone_means(found, day, fetched_at)      # only the zones asked for, and a country with all its zones
+        if zones:
+            archive_day_means('generation-mix', day, zones, fetched_at)
+    return state
+
+
 # --- The prices of the day ---
 #
 # spot-prices.json has, for each zone, the day-ahead prices of the delivery day
@@ -2458,15 +2556,16 @@ def write_status(status, run_started):
     """status.json: the run's outcome plus, for each of the three files as they
     are published now, how many entries it has, how many of them this run
     obtained and how many are from earlier runs."""
-    # When Energinet was last asked, after the counts: a run that did not ask keeps the block it had.
-    energinet_state = status.pop(ENERGINET_STATE, None) or (load_json('data/status.json') or {}).get(ENERGINET_STATE)
+    # When Energinet and the late means were last asked, after the counts: a run
+    # that did not ask keeps the blocks it had.
+    previous = load_json('data/status.json') or {}
+    kept = {name: status.pop(name, None) or previous.get(name) for name in (ENERGINET_STATE, LATE_MEANS_STATE)}
     counts = carry_over.published_counts(run_started)
     for existing in ('prices_zones', 'generation_zones', 'flow_corridors'):
         status[existing] = counts[existing]
     status['run_started'] = run_started.isoformat()
     status.update(counts)
-    if energinet_state:
-        status[ENERGINET_STATE] = energinet_state
+    status.update({name: block for name, block in kept.items() if block})
     write_json('data/status.json', status, indent=2)
 
 
@@ -2549,13 +2648,19 @@ def main():
     flow_count = publish(flows, 'corridors', 'data/cross-border-flows.json', FLOW_ORDER, 'cross-border-flows')
     if flow_means and flow_means['corridors']:
         archive_day_means('cross-border-flows', flow_means['day'], flow_means['corridors'], utcnow().isoformat())
+
+    late_state = (load_json('data/status.json') or {}).get(LATE_MEANS_STATE)
+    if gen_count > 0:                        # only while ENTSO-E answers
+        print()
+        late_state = complete_late_means(base, utcnow(), late_state, run_deadline)
     # Also when a dataset came back empty: the cleanup and the index do not depend on it.
     refresh_archive_index()
 
     wait_for_omip()
 
     write_status({'status': 'ok', 'endpoint': base, 'time': utcnow().isoformat(),
-                  **({ENERGINET_STATE: energinet_state} if energinet_state else {})}, run_started)
+                  **({ENERGINET_STATE: energinet_state} if energinet_state else {}),
+                  **({LATE_MEANS_STATE: late_state} if late_state else {})}, run_started)
 
     print(f'\nDone in {time.monotonic() - started:.0f}s')
     # With nothing at all from ENTSO-E: a warning, and a failure only after NO_DATA_ALERT_AFTER without data.
