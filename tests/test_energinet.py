@@ -242,7 +242,8 @@ class Rounded(Feed):
         dk = self.dk()
         for value in list(dk['mix'].values()) + [dk['total_mw']]:
             self.assertOneDecimal(value)
-        self.assertAlmostEqual(dk['total_mw'], sum(dk['mix'].values()), places=6)
+        # Added up before rounding: off the sum of the rounded mix by no more than half a tenth a type.
+        self.assertLessEqual(abs(dk['total_mw'] - sum(dk['mix'].values())), 0.05 * len(dk['mix']) + 1e-9)
 
     def test_and_with_one_zone_from_each_source(self):
         self.entsoe(self.WHEN, generation={'PT': 8000, 'DK1': 3000}, energinet=answer())

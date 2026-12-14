@@ -1654,11 +1654,17 @@ def generation_entry(got):
         DATA_TIME: got[DATA_TIME],
     }
     if got.get('source') == ENERGINET:
-        # Energinet's values have six decimals, and Biomass is the sum of two of
-        # them: one decimal, as the day means and the zones that come rounded.
-        entry['mix'] = {name: round(mw, 1) for name, mw in mix.items()}
-        entry['total_mw'] = round(total, 1)
         entry.update(energinet_fields())
+    return entry
+
+
+def rounded(entry):
+    """A zone of generation-mix.json with its mix and total_mw to one decimal,
+    as the day means: the sums and the percentages are worked out before, on
+    the values as they came (ENTSO-E's have up to six decimals, and the sums
+    of them more, such as 1.7289999999999999)."""
+    entry['mix'] = {name: round(mw, 1) for name, mw in entry['mix'].items()}
+    entry['total_mw'] = round(entry['total_mw'], 1)
     return entry
 
 
@@ -1853,13 +1859,13 @@ def fetch_generation(base, deadline=None, wind_solar=None, now=None, energinet_s
         if data_time:
             gen['zones'][country][DATA_TIME] = data_time     # as old as the oldest of its zones
         if any(sources.get(zc) == ENERGINET for zc in zone_codes):
-            country_entry = gen['zones'][country]      # rounded as its zones from Energinet (generation_entry())
-            country_entry['mix'] = {name: round(mw, 1) for name, mw in merged_mix.items()}
-            country_entry['total_mw'] = round(total, 1)
-            country_entry.update(energinet_fields({zc: sources.get(zc) for zc in zone_codes}))
+            gen['zones'][country].update(energinet_fields({zc: sources.get(zc) for zc in zone_codes}))
         for zc in zone_codes:
             gen['zones'].pop(zc, None)
         print(f'  Consolidated generation {"+".join(zone_codes)} → {country}')
+
+    for entry in gen['zones'].values():      # the countries of several zones added up first, from the values as they came
+        rounded(entry)
 
     if mean_of is not None:
         found = {code: {mean_of: got['means']} for code, got in fetched.items() if got and got.get('means')}
@@ -2320,6 +2326,28 @@ def update_forward_curves(deadline=None):
         print(f'  OMIP update failed: {type(e).__name__}: {e}')
 
 
+# Zones whose generation ENTSO-E has stopped publishing, with no notice of its
+# own: generation-mix.json says so, in a block `missing` after `zones`, for as
+# long as the zone is not in the file. When ENTSO-E publishes it again, the
+# zone comes back and the note goes away, by themselves.
+MISSING_GENERATION = {
+    'MK': {
+        'since': '2026-12-11',
+        'note': ('Note of EUPowerData (no notice from the source): ENTSO-E has published no actual generation per '
+                 'production type for North Macedonia since 11 Dec 2026 (the last hour it has is 23:00 to 24:00 on '
+                 '10 Dec, Brussels time; seen on 14 Dec 2026, asking every 15 minutes since). North Macedonia is '
+                 'left out of this file until ENTSO-E publishes it again, and then comes back by itself.'),
+    },
+}
+
+
+def missing_generation(zones):
+    """The `missing` block of generation-mix.json: the zones of
+    MISSING_GENERATION that are not in `zones`; None when there are none."""
+    found = {code: dict(entry) for code, entry in MISSING_GENERATION.items() if code not in zones}
+    return found or None
+
+
 def publish(doc, key, path, order, dataset):
     """Write one of the three files and its archive snapshot: the entries this
     run obtained plus the ones kept from before, for as long as the file's rule
@@ -2339,6 +2367,11 @@ def publish(doc, key, path, order, dataset):
     if key == 'corridors':
         mark_licences(entries)               # a corridor kept from before this rule too
         doc['net'] = net_flows(entries)      # over what the file shows, kept corridors included
+    if dataset == 'generation-mix':
+        doc.pop('missing', None)
+        missing = missing_generation(entries)
+        if missing:
+            doc['missing'] = missing
     write_json(path, doc, separators=(',', ':'))
     print(f'Saved {name} ({len(entries)} {key}: {len(fresh)} from this run, '
           f'{len(kept)} {rule.kept})')

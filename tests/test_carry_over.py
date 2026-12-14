@@ -769,7 +769,7 @@ class TheFormat(Feed):
         prices, gen, flows = read(PRICES), read(GENERATION), read(FLOWS)
 
         self.assertEqual(list(prices), ['updated', 'source', 'endpoint', 'zones'])
-        self.assertEqual(list(gen), ['updated', 'source', 'zones'])
+        self.assertEqual(list(gen), ['updated', 'source', 'zones', 'missing'])     # North Macedonia is not in it
         self.assertEqual(list(flows), ['updated', 'source', 'corridors', 'net'])
         # ZONES order, then the consolidated countries, then GB: as in a run where all answer.
         self.assertEqual(list(prices['zones']), ['PT', 'ES', 'XK', 'NO', 'DK', 'GB'])
