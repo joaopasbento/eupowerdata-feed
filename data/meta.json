@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-15T11:31:11+00:00",
+  "last_update": "2026-12-15T11:46:19+00:00",
   "trigger": "feed_workflow_dispatch",
   "datasets": {
     "spot-prices": {
@@ -16,8 +16,8 @@
     },
     "cross-border-flows": {
       "exists": true,
-      "updated": "2026-12-15T11:25:10.053114+00:00",
-      "size": 64839,
+      "updated": "2026-12-15T11:40:20.532649+00:00",
+      "size": 65950,
       "corridors": 92
     },
     "ren-generation": {
@@ -32,12 +32,12 @@
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-15T11:27:43+00:00",
+      "updated": "2026-12-15T11:42:44+00:00",
       "size": 10191
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-15T11:23:08.923560+00:00",
+      "updated": "2026-12-15T11:38:12.486186+00:00",
       "size": 24940
     },
     "capacity-installed": {
@@ -72,8 +72,8 @@
     },
     "balancing-prices": {
       "exists": true,
-      "updated": "2026-12-15T11:27:47+00:00",
-      "size": 240640
+      "updated": "2026-12-15T11:42:47+00:00",
+      "size": 240702
     },
     "weather": {
       "exists": true,
@@ -82,8 +82,8 @@
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-15T11:30:50+00:00",
-      "size": 19197,
+      "updated": "2026-12-15T11:45:53+00:00",
+      "size": 19201,
       "zones": 18
     },
     "transfer-capacity": {
@@ -94,18 +94,18 @@
     },
     "outages": {
       "exists": true,
-      "updated": "2026-12-15T11:28:08+00:00",
+      "updated": "2026-12-15T11:43:28+00:00",
       "zones": 35,
-      "size": 632976
+      "size": 633716
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-15T11:29:59+00:00",
+      "updated": "2026-12-15T11:45:10+00:00",
       "zones": 30,
       "size": 1208281
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/49528605211",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/49531213635",
   "steps": {
     "balancing": "success",
     "capacity": "success",
