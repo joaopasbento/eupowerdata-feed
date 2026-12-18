@@ -1,11 +1,11 @@
 {
-  "last_update": "2026-12-18T20:01:51+00:00",
-  "trigger": "feed_workflow_dispatch",
+  "last_update": "2026-12-18T20:17:46+00:00",
+  "trigger": "feed_schedule",
   "datasets": {
     "spot-prices": {
       "exists": true,
       "updated": "2026-12-18T19:53:15.020306+00:00",
-      "size": 36128,
+      "size": 36171,
       "zones": 30
     },
     "generation-mix": {
@@ -16,8 +16,8 @@
     },
     "cross-border-flows": {
       "exists": true,
-      "updated": "2026-12-18T19:55:10.445966+00:00",
-      "size": 94303,
+      "updated": "2026-12-18T20:11:24.205586+00:00",
+      "size": 96642,
       "corridors": 92
     },
     "ren-generation": {
@@ -32,13 +32,13 @@
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-18T19:57:25+00:00",
+      "updated": "2026-12-18T20:14:19+00:00",
       "size": 19966
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-18T19:53:10.768519+00:00",
-      "size": 25207
+      "updated": "2026-12-18T20:09:46.100904+00:00",
+      "size": 25213
     },
     "capacity-installed": {
       "exists": true,
@@ -72,18 +72,18 @@
     },
     "balancing-prices": {
       "exists": true,
-      "updated": "2026-12-18T19:57:56+00:00",
-      "size": 246489
+      "updated": "2026-12-18T20:14:22+00:00",
+      "size": 246667
     },
     "weather": {
       "exists": true,
       "updated": "2026-12-18T18:11:31+00:00",
-      "size": 20193
+      "size": 20179
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-18T20:01:33+00:00",
-      "size": 29674,
+      "updated": "2026-12-18T20:17:24+00:00",
+      "size": 29677,
       "zones": 18
     },
     "transfer-capacity": {
@@ -100,23 +100,23 @@
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-18T20:00:47+00:00",
+      "updated": "2026-12-18T20:16:38+00:00",
       "zones": 30,
       "size": 1209445
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/50376003261",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/50378617828",
   "steps": {
     "balancing": "success",
     "capacity": "success",
-    "commit": "failure",
+    "commit": "success",
     "entsoe": "success",
     "forecast": "success",
     "gb": "success",
     "low_prices": "success",
     "omie": "success",
     "open_prices": "success",
-    "outages": "success",
+    "outages": "failure",
     "ree": "success",
     "ren": "success",
     "transfer_capacity": "success",
