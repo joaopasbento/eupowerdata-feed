@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18T14:46:33+00:00",
+  "last_update": "2026-12-18T15:02:28+00:00",
   "trigger": "feed_workflow_dispatch",
   "datasets": {
     "spot-prices": {
@@ -16,8 +16,8 @@
     },
     "cross-border-flows": {
       "exists": true,
-      "updated": "2026-12-18T14:40:11.696197+00:00",
-      "size": 70216,
+      "updated": "2026-12-18T14:55:33.736222+00:00",
+      "size": 71074,
       "corridors": 90
     },
     "ren-generation": {
@@ -32,12 +32,12 @@
     },
     "omie-prices": {
       "exists": true,
-      "updated": "2026-12-18T14:42:40+00:00",
+      "updated": "2026-12-18T14:58:18+00:00",
       "size": 19966
     },
     "forward-curves": {
       "exists": true,
-      "updated": "2026-12-18T14:38:03.547094+00:00",
+      "updated": "2026-12-18T14:53:25.567682+00:00",
       "size": 25213
     },
     "capacity-installed": {
@@ -72,17 +72,17 @@
     },
     "balancing-prices": {
       "exists": true,
-      "updated": "2026-12-18T14:42:44+00:00",
-      "size": 241650
+      "updated": "2026-12-18T14:58:53+00:00",
+      "size": 242125
     },
     "weather": {
       "exists": true,
-      "updated": "2026-12-18T11:56:44+00:00",
-      "size": 20146
+      "updated": "2026-12-18T14:58:18+00:00",
+      "size": 20174
     },
     "open-prices": {
       "exists": true,
-      "updated": "2026-12-18T14:46:08+00:00",
+      "updated": "2026-12-18T15:02:18+00:00",
       "size": 29639,
       "zones": 18
     },
@@ -100,23 +100,23 @@
     },
     "forecast": {
       "exists": true,
-      "updated": "2026-12-18T14:45:22+00:00",
+      "updated": "2026-12-18T15:01:32+00:00",
       "zones": 30,
-      "size": 1209140
+      "size": 1209320
     }
   },
-  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/50317360995",
+  "run": "https://github.com/joaopasbento/eupowerdata-feed/actions/runs/50320107459",
   "steps": {
     "balancing": "success",
     "capacity": "success",
     "commit": "success",
     "entsoe": "success",
-    "forecast": "success",
+    "forecast": "failure",
     "gb": "success",
     "low_prices": "success",
     "omie": "success",
     "open_prices": "success",
-    "outages": "success",
+    "outages": "failure",
     "ree": "success",
     "ren": "success",
     "transfer_capacity": "success",
