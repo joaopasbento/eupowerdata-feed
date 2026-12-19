@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T15:23:19+00:00",
+ "updated": "2026-12-19T15:23:20+00:00",
  "unit": "EUR/MWh",
  "timezone": "UTC",
  "zones": {
@@ -8,7 +8,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -67,6 +67,12 @@
      "from": "2026-12-19",
      "to": "2026-12-19",
      "days": 1
+    },
+    {
+     "source": "smard",
+     "from": "2026-12-20",
+     "to": "2026-12-20",
+     "days": 1
     }
    ]
   },
@@ -75,7 +81,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -114,8 +120,8 @@
     {
      "source": "smard",
      "from": "2026-11-26",
-     "to": "2026-12-19",
-     "days": 24
+     "to": "2026-12-20",
+     "days": 25
     }
    ]
   },
@@ -124,7 +130,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -168,8 +174,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -178,7 +184,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -210,8 +216,8 @@
     {
      "source": "smard",
      "from": "2026-11-26",
-     "to": "2026-12-19",
-     "days": 24
+     "to": "2026-12-20",
+     "days": 25
     }
    ]
   },
@@ -220,7 +226,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -264,8 +270,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -274,7 +280,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -306,8 +312,8 @@
     {
      "source": "smard",
      "from": "2026-11-26",
-     "to": "2026-12-19",
-     "days": 24
+     "to": "2026-12-20",
+     "days": 25
     }
    ]
   },
@@ -316,7 +322,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -360,8 +366,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -370,7 +376,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -414,8 +420,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -424,7 +430,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-18",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -439,7 +445,7 @@
     2025,
     2026
    ],
-   "missing_days": 1,
+   "missing_days": 2,
    "sources": [
     {
      "source": "smard",
@@ -480,8 +486,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-18",
-     "days": 6
+     "to": "2026-12-20",
+     "days": 7
     }
    ]
   },
@@ -490,7 +496,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -534,8 +540,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -544,7 +550,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2026-12-18",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -559,7 +565,7 @@
     2025,
     2026
    ],
-   "missing_days": 1,
+   "missing_days": 2,
    "sources": [
     {
      "source": "smard",
@@ -600,8 +606,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-18",
-     "days": 6
+     "to": "2026-12-20",
+     "days": 7
     }
    ]
   },
@@ -610,7 +616,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -654,8 +660,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -664,7 +670,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-07",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -719,8 +725,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -729,7 +735,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -773,8 +779,8 @@
     {
      "source": "smard",
      "from": "2026-12-13",
-     "to": "2026-12-19",
-     "days": 7
+     "to": "2026-12-20",
+     "days": 8
     }
    ]
   },
@@ -783,7 +789,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2015,
     2016,
@@ -815,8 +821,8 @@
     {
      "source": "smard",
      "from": "2026-11-26",
-     "to": "2026-12-19",
-     "days": 24
+     "to": "2026-12-20",
+     "days": 25
     }
    ]
   },
@@ -852,7 +858,7 @@
    "attribution": "OMIE",
    "license_url": "https://www.omie.es/en/legal-warning",
    "first": "2018-01-01",
-   "last": "2026-12-19",
+   "last": "2026-12-20",
    "years": [
     2018,
     2019,
@@ -869,8 +875,8 @@
     {
      "source": "omie",
      "from": "2018-01-01",
-     "to": "2026-12-19",
-     "days": 3275
+     "to": "2026-12-20",
+     "days": 3276
     }
    ]
   }
