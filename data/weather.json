@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T00:13:03+00:00",
+  "updated": "2026-12-22T03:13:14+00:00",
   "source": "MET Norway Locationforecast 2.0 (api.met.no)",
   "license": {
     "name": "CC BY 4.0",
@@ -20,8 +20,8 @@
       "latitude": 38.72,
       "longitude": -9.14,
       "timezone": "Europe/Lisbon",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -29,11 +29,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T02:00",
-        "temperature_2m": 14.6,
-        "wind_speed_10m": 18.7,
-        "weather_code": 63,
-        "symbol_code": "rain"
+        "time": "2026-12-22T03:00",
+        "temperature_2m": 15.2,
+        "wind_speed_10m": 22.0,
+        "weather_code": 61,
+        "symbol_code": "lightrain"
       },
       "daily_units": {
         "time": "iso8601",
@@ -44,7 +44,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          2078.3
+          1929.3
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -56,8 +56,8 @@
       "latitude": 40.42,
       "longitude": -3.7,
       "timezone": "Europe/Madrid",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:07Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -65,11 +65,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 6.4,
-        "wind_speed_10m": 24.1,
-        "weather_code": 45,
-        "symbol_code": "fog"
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 6.6,
+        "wind_speed_10m": 23.8,
+        "weather_code": 61,
+        "symbol_code": "lightrain"
       },
       "daily_units": {
         "time": "iso8601",
@@ -80,7 +80,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          6149.7
+          6206.5
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -92,8 +92,8 @@
       "latitude": 52.52,
       "longitude": 13.41,
       "timezone": "Europe/Berlin",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:07Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:17Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -101,9 +101,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 4.1,
-        "wind_speed_10m": 7.9,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 3.0,
+        "wind_speed_10m": 8.6,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -128,8 +128,8 @@
       "latitude": 48.86,
       "longitude": 2.35,
       "timezone": "Europe/Paris",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:07Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -137,81 +137,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 7.0,
-        "wind_speed_10m": 7.6,
-        "weather_code": 63,
-        "symbol_code": "rain"
-      },
-      "daily_units": {
-        "time": "iso8601",
-        "sunshine_duration": "s"
-      },
-      "daily": {
-        "time": [
-          "2026-12-22"
-        ],
-        "sunshine_duration": [
-          2358.0
-        ],
-        "sunshine_duration_estimated": true,
-        "sunshine_duration_coverage": 1.0
-      }
-    },
-    {
-      "code": "IT",
-      "name": "Rome",
-      "latitude": 41.9,
-      "longitude": 12.5,
-      "timezone": "Europe/Rome",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
-      "current_units": {
-        "time": "iso8601",
-        "temperature_2m": "°C",
-        "wind_speed_10m": "km/h",
-        "weather_code": "wmo code"
-      },
-      "current": {
-        "time": "2026-12-22T03:00",
+        "time": "2026-12-22T04:00",
         "temperature_2m": 7.4,
-        "wind_speed_10m": 7.9,
-        "weather_code": 0,
-        "symbol_code": "clearsky_night"
-      },
-      "daily_units": {
-        "time": "iso8601",
-        "sunshine_duration": "s"
-      },
-      "daily": {
-        "time": [
-          "2026-12-22"
-        ],
-        "sunshine_duration": [
-          21817.7
-        ],
-        "sunshine_duration_estimated": true,
-        "sunshine_duration_coverage": 1.0
-      }
-    },
-    {
-      "code": "NL",
-      "name": "Amsterdam",
-      "latitude": 52.37,
-      "longitude": 4.9,
-      "timezone": "Europe/Amsterdam",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
-      "current_units": {
-        "time": "iso8601",
-        "temperature_2m": "°C",
-        "wind_speed_10m": "km/h",
-        "weather_code": "wmo code"
-      },
-      "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 5.8,
-        "wind_speed_10m": 20.5,
+        "wind_speed_10m": 15.8,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -224,20 +152,20 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          759.6
+          8717.8
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
       }
     },
     {
-      "code": "BE",
-      "name": "Brussels",
-      "latitude": 50.85,
-      "longitude": 4.35,
-      "timezone": "Europe/Brussels",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "code": "IT",
+      "name": "Rome",
+      "latitude": 41.9,
+      "longitude": 12.5,
+      "timezone": "Europe/Rome",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:17Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -245,9 +173,45 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 6.0,
-        "wind_speed_10m": 15.5,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 7.0,
+        "wind_speed_10m": 9.0,
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
+      },
+      "daily_units": {
+        "time": "iso8601",
+        "sunshine_duration": "s"
+      },
+      "daily": {
+        "time": [
+          "2026-12-22"
+        ],
+        "sunshine_duration": [
+          19958.2
+        ],
+        "sunshine_duration_estimated": true,
+        "sunshine_duration_coverage": 1.0
+      }
+    },
+    {
+      "code": "NL",
+      "name": "Amsterdam",
+      "latitude": 52.37,
+      "longitude": 4.9,
+      "timezone": "Europe/Amsterdam",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:24Z",
+      "current_units": {
+        "time": "iso8601",
+        "temperature_2m": "°C",
+        "wind_speed_10m": "km/h",
+        "weather_code": "wmo code"
+      },
+      "current": {
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 5.7,
+        "wind_speed_10m": 19.4,
         "weather_code": 61,
         "symbol_code": "lightrain"
       },
@@ -267,13 +231,13 @@
       }
     },
     {
-      "code": "AT",
-      "name": "Vienna",
-      "latitude": 48.21,
-      "longitude": 16.37,
-      "timezone": "Europe/Vienna",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:07Z",
+      "code": "BE",
+      "name": "Brussels",
+      "latitude": 50.85,
+      "longitude": 4.35,
+      "timezone": "Europe/Brussels",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -281,8 +245,44 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 3.9,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 6.4,
+        "wind_speed_10m": 16.2,
+        "weather_code": 3,
+        "symbol_code": "cloudy"
+      },
+      "daily_units": {
+        "time": "iso8601",
+        "sunshine_duration": "s"
+      },
+      "daily": {
+        "time": [
+          "2026-12-22"
+        ],
+        "sunshine_duration": [
+          169.2
+        ],
+        "sunshine_duration_estimated": true,
+        "sunshine_duration_coverage": 1.0
+      }
+    },
+    {
+      "code": "AT",
+      "name": "Vienna",
+      "latitude": 48.21,
+      "longitude": 16.37,
+      "timezone": "Europe/Vienna",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:17Z",
+      "current_units": {
+        "time": "iso8601",
+        "temperature_2m": "°C",
+        "wind_speed_10m": "km/h",
+        "weather_code": "wmo code"
+      },
+      "current": {
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 4.2,
         "wind_speed_10m": 10.4,
         "weather_code": 3,
         "symbol_code": "cloudy"
@@ -296,7 +296,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          102.8
+          1255.8
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -308,8 +308,8 @@
       "latitude": 46.95,
       "longitude": 7.45,
       "timezone": "Europe/Zurich",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:17Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -317,9 +317,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": -2.3,
-        "wind_speed_10m": 4.3,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": -1.1,
+        "wind_speed_10m": 3.2,
         "weather_code": 45,
         "symbol_code": "fog"
       },
@@ -332,7 +332,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          3549.9
+          2258.5
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -344,8 +344,8 @@
       "latitude": 52.23,
       "longitude": 21.01,
       "timezone": "Europe/Warsaw",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:07Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:24Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -353,9 +353,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 5.5,
-        "wind_speed_10m": 9.4,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 5.3,
+        "wind_speed_10m": 8.3,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -368,7 +368,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          0.0
+          177.7
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -380,8 +380,8 @@
       "latitude": 59.91,
       "longitude": 10.75,
       "timezone": "Europe/Oslo",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:30:47Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T02:28:29Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -389,11 +389,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
+        "time": "2026-12-22T04:00",
         "temperature_2m": 3.4,
-        "wind_speed_10m": 9.7,
-        "weather_code": 3,
-        "symbol_code": "cloudy"
+        "wind_speed_10m": 7.6,
+        "weather_code": 61,
+        "symbol_code": "lightrain"
       },
       "daily_units": {
         "time": "iso8601",
@@ -416,8 +416,8 @@
       "latitude": 59.33,
       "longitude": 18.07,
       "timezone": "Europe/Stockholm",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:30:45Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T02:28:29Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -425,9 +425,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 2.5,
-        "wind_speed_10m": 10.8,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 2.7,
+        "wind_speed_10m": 9.4,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -440,7 +440,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          2.3
+          6.8
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -452,8 +452,8 @@
       "latitude": 55.68,
       "longitude": 12.57,
       "timezone": "Europe/Copenhagen",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:30:45Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T02:28:42Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -461,9 +461,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 5.9,
-        "wind_speed_10m": 11.2,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 5.7,
+        "wind_speed_10m": 13.0,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -488,8 +488,8 @@
       "latitude": 60.17,
       "longitude": 24.94,
       "timezone": "Europe/Helsinki",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:30:52Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T02:28:38Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -497,9 +497,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T04:00",
-        "temperature_2m": 5.2,
-        "wind_speed_10m": 16.6,
+        "time": "2026-12-22T05:00",
+        "temperature_2m": 4.8,
+        "wind_speed_10m": 11.9,
         "weather_code": 3,
         "symbol_code": "cloudy"
       },
@@ -512,7 +512,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          11.8
+          6.4
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -524,8 +524,8 @@
       "latitude": 37.98,
       "longitude": 23.73,
       "timezone": "Europe/Athens",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -533,9 +533,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T04:00",
-        "temperature_2m": 12.9,
-        "wind_speed_10m": 34.9,
+        "time": "2026-12-22T05:00",
+        "temperature_2m": 12.7,
+        "wind_speed_10m": 29.5,
         "weather_code": 65,
         "symbol_code": "heavyrain"
       },
@@ -548,7 +548,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          30376.5
+          24061.4
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -560,8 +560,8 @@
       "latitude": 53.35,
       "longitude": -6.26,
       "timezone": "Europe/Dublin",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -569,8 +569,8 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T02:00",
-        "temperature_2m": 4.1,
+        "time": "2026-12-22T03:00",
+        "temperature_2m": 4.0,
         "wind_speed_10m": 22.3,
         "weather_code": 0,
         "symbol_code": "clearsky_night"
@@ -584,7 +584,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          11246.5
+          9968.5
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -596,8 +596,8 @@
       "latitude": 51.51,
       "longitude": -0.13,
       "timezone": "Europe/London",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:17Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -605,11 +605,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T02:00",
-        "temperature_2m": 4.9,
-        "wind_speed_10m": 16.2,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-22T03:00",
+        "temperature_2m": 5.1,
+        "wind_speed_10m": 14.8,
+        "weather_code": 0,
+        "symbol_code": "clearsky_night"
       },
       "daily_units": {
         "time": "iso8601",
@@ -620,7 +620,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          24097.3
+          21600.5
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -632,8 +632,8 @@
       "latitude": 44.43,
       "longitude": 26.1,
       "timezone": "Europe/Bucharest",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -641,11 +641,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T04:00",
-        "temperature_2m": 6.8,
-        "wind_speed_10m": 9.4,
-        "weather_code": 63,
-        "symbol_code": "rain"
+        "time": "2026-12-22T05:00",
+        "temperature_2m": 7.7,
+        "wind_speed_10m": 9.7,
+        "weather_code": 3,
+        "symbol_code": "cloudy"
       },
       "daily_units": {
         "time": "iso8601",
@@ -656,7 +656,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          885.7
+          1304.6
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -668,8 +668,8 @@
       "latitude": 42.7,
       "longitude": 23.32,
       "timezone": "Europe/Sofia",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:24Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -677,11 +677,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T04:00",
-        "temperature_2m": 3.2,
-        "wind_speed_10m": 8.6,
-        "weather_code": 2,
-        "symbol_code": "partlycloudy_night"
+        "time": "2026-12-22T05:00",
+        "temperature_2m": 3.3,
+        "wind_speed_10m": 7.9,
+        "weather_code": 45,
+        "symbol_code": "fog"
       },
       "daily_units": {
         "time": "iso8601",
@@ -692,7 +692,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          5967.6
+          4426.4
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -704,8 +704,8 @@
       "latitude": 47.5,
       "longitude": 19.04,
       "timezone": "Europe/Budapest",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:15Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:51Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -713,9 +713,9 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 6.2,
-        "wind_speed_10m": 8.6,
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 6.3,
+        "wind_speed_10m": 8.3,
         "weather_code": 65,
         "symbol_code": "heavyrain"
       },
@@ -728,7 +728,7 @@
           "2026-12-22"
         ],
         "sunshine_duration": [
-          1697.6
+          82.8
         ],
         "sunshine_duration_estimated": true,
         "sunshine_duration_coverage": 1.0
@@ -740,8 +740,8 @@
       "latitude": 50.08,
       "longitude": 14.44,
       "timezone": "Europe/Prague",
-      "fetched": "2026-12-22T00:13:03+00:00",
-      "forecast_updated_at": "2026-12-21T23:17:09Z",
+      "fetched": "2026-12-22T03:13:14+00:00",
+      "forecast_updated_at": "2026-12-22T01:16:24Z",
       "current_units": {
         "time": "iso8601",
         "temperature_2m": "°C",
@@ -749,11 +749,11 @@
         "weather_code": "wmo code"
       },
       "current": {
-        "time": "2026-12-22T03:00",
-        "temperature_2m": 2.4,
-        "wind_speed_10m": 6.8,
-        "weather_code": 3,
-        "symbol_code": "cloudy"
+        "time": "2026-12-22T04:00",
+        "temperature_2m": 2.3,
+        "wind_speed_10m": 6.5,
+        "weather_code": 45,
+        "symbol_code": "fog"
       },
       "daily_units": {
         "time": "iso8601",
