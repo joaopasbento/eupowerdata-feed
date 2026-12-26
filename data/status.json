@@ -1,22 +1,21 @@
 {
   "status": "ok",
   "endpoint": "https://web-api.tp.entsoe.eu/api",
-  "time": "2026-12-26T00:41:38.666181+00:00",
+  "time": "2026-12-26T00:57:27.730582+00:00",
   "prices_zones": 31,
   "generation_zones": 33,
   "flow_corridors": 92,
-  "run_started": "2026-12-26T00:38:07.396407+00:00",
-  "prices_zones_fetched": 31,
-  "prices_zones_carried_over": 0,
-  "generation_zones_fetched": 30,
-  "generation_zones_carried_over": 3,
+  "run_started": "2026-12-26T00:53:07.734142+00:00",
+  "prices_zones_fetched": 21,
+  "prices_zones_carried_over": 10,
+  "generation_zones_fetched": 10,
+  "generation_zones_carried_over": 23,
   "flow_corridors_fetched": 92,
   "flow_corridors_carried_over": 0,
   "energinet": {
-    "asked_at": "2026-12-25T23:53:58.132397+00:00",
-    "outcome": "ok",
-    "answered_at": "2026-12-25T23:53:58.132397+00:00",
-    "next_request": "2026-12-26T00:51:58.132397+00:00"
+    "asked_at": "2026-12-26T00:54:15.098127+00:00",
+    "outcome": "failed",
+    "answered_at": "2026-12-25T23:53:58.132397+00:00"
   },
   "late_means": {
     "asked_at": "2026-12-26T00:41:38.650850+00:00",
