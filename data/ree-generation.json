@@ -1,28 +1,28 @@
 {
-  "updated": "2026-12-27T09:54:04.198459+00:00",
+  "updated": "2026-12-27T10:09:13.531223+00:00",
   "source": "ENTSO-E Transparency Platform",
   "mix": {
-    "Biomass": 368.0,
+    "Biomass": 376.0,
     "Fossil Brown coal/Lignite": 0.0,
     "Fossil Coal-derived gas": 0.0,
-    "Fossil Gas": 3092.0,
+    "Fossil Gas": 3004.0,
     "Fossil Hard coal": 0.0,
     "Fossil Oil": 16.0,
     "Other": 16.0,
     "Geothermal": 0.0,
     "Hydro Pumped Storage": 0.0,
     "Hydro Run-of-river": 596.0,
-    "Hydro Water Reservoir": 344.0,
+    "Hydro Water Reservoir": 356.0,
     "Marine": 0.0,
     "Nuclear": 6492.0,
     "Other renewable": 48.0,
-    "Solar": 13196.0,
+    "Solar": 14464.0,
     "Waste": 240.0,
     "Wind Offshore": 0.0,
-    "Wind Onshore": 9132.0,
-    "Energy storage": 0.0
+    "Wind Onshore": 8744.0,
+    "Energy storage": 4.0
   },
-  "total_mw": 33540.0,
-  "renewable_pct": 70.6,
-  "data_time": "2026-12-27T09:15:00+00:00"
+  "total_mw": 34356.0,
+  "renewable_pct": 71.6,
+  "data_time": "2026-12-27T09:30:00+00:00"
 }
