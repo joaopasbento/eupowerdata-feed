@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T15:23:23+00:00",
+ "updated": "2027-01-01T15:23:11+00:00",
  "unit": "EUR/MWh",
  "timezone": "UTC",
  "zones": {
@@ -328,7 +328,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2015,
     2016,
@@ -375,6 +375,12 @@
      "from": "2026-12-13",
      "to": "2027-01-01",
      "days": 20
+    },
+    {
+     "source": "energy-charts",
+     "from": "2027-01-02",
+     "to": "2027-01-02",
+     "days": 1
     }
    ]
   },
@@ -438,7 +444,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2015,
     2016,
@@ -497,6 +503,12 @@
      "from": "2026-12-13",
      "to": "2027-01-01",
      "days": 20
+    },
+    {
+     "source": "energy-charts",
+     "from": "2027-01-02",
+     "to": "2027-01-02",
+     "days": 1
     }
    ]
   },
@@ -559,7 +571,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-05",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2015,
     2016,
@@ -618,6 +630,12 @@
      "from": "2026-12-13",
      "to": "2027-01-01",
      "days": 20
+    },
+    {
+     "source": "energy-charts",
+     "from": "2027-01-02",
+     "to": "2027-01-02",
+     "days": 1
     }
    ]
   },
@@ -747,7 +765,7 @@
    "attribution": "Bundesnetzagentur | SMARD.de, energy-charts.info",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
    "first": "2015-01-01",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2015,
     2016,
@@ -794,6 +812,12 @@
      "from": "2026-12-13",
      "to": "2027-01-01",
      "days": 20
+    },
+    {
+     "source": "energy-charts",
+     "from": "2027-01-02",
+     "to": "2027-01-02",
+     "days": 1
     }
    ]
   },
@@ -845,7 +869,7 @@
    "attribution": "OMIE",
    "license_url": "https://www.omie.es/en/legal-warning",
    "first": "2018-01-01",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2018,
     2019,
@@ -863,8 +887,8 @@
     {
      "source": "omie",
      "from": "2018-01-01",
-     "to": "2027-01-01",
-     "days": 3288
+     "to": "2027-01-02",
+     "days": 3289
     }
    ]
   },
@@ -873,7 +897,7 @@
    "attribution": "OMIE",
    "license_url": "https://www.omie.es/en/legal-warning",
    "first": "2018-01-01",
-   "last": "2027-01-01",
+   "last": "2027-01-02",
    "years": [
     2018,
     2019,
@@ -891,8 +915,8 @@
     {
      "source": "omie",
      "from": "2018-01-01",
-     "to": "2027-01-01",
-     "days": 3288
+     "to": "2027-01-02",
+     "days": 3289
     }
    ]
   }
